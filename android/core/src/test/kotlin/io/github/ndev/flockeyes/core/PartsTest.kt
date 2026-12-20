@@ -75,6 +75,21 @@ class PartsTest {
     }
 
     @Test
+    fun cowsSideBySideBoxedAsOneAreKeptApart() {
+        // Two heifers shoulder to shoulder: the model boxes them both, and the one in front on its own.
+        val pair = det(0.47, 0.41, 0.60, 0.77, 0.75)
+        val one = det(0.53, 0.41, 0.605, 0.75, 0.54)
+        assertEquals(2, CowDetector.nms(listOf(pair, one)).size, "a box big enough to be a cow by itself stays")
+        // Its head inside it is still no cow of its own.
+        val head = det(0.53, 0.45, 0.57, 0.55, 0.6)
+        assertEquals(2, CowDetector.nms(listOf(pair, one, head)).size)
+        // Analysed in halves, where a cow across the join is boxed in pieces, anything mostly inside another box goes.
+        assertEquals(1, CowDetector.nms(listOf(pair, one), apart = false).size)
+        // And a piece cut off at the join goes even analysed whole.
+        assertEquals(1, CowDetector.nms(listOf(pair, det(0.53, 0.41, 0.605, 0.75, 0.9, cut = true))).size)
+    }
+
+    @Test
     fun boxesAreFollowedFromFrameToFrame() {
         val tr = Tracker()
         // Two cows walking towards each other's side, 5 frames a second.
