@@ -1,6 +1,7 @@
 package io.github.ndev.flockeyes.core.detect
 
 import io.github.ndev.flockeyes.core.image.Frame
+import io.github.ndev.flockeyes.core.image.area
 import io.github.ndev.flockeyes.core.image.iou
 import io.github.ndev.flockeyes.core.image.jsRound
 import io.github.ndev.flockeyes.core.net.Net
@@ -77,12 +78,21 @@ class CowDetector(private val size: Int = 416) {
             return if (w > 0 && h > 0 && a > 0) (w * h) / a else 0.0
         }
 
-        /** Keeps the best of overlapping boxes: the model often puts a second, smaller box inside a cow. */
-        fun nms(dets: List<Det>, thr: Double = 0.5): List<Det> {
+        /** How big (of the other's area) a box lying inside another must be to be a cow of its own. */
+        const val WHOLE = 0.4
+
+        /**
+         * Keeps the best of overlapping boxes. The model often puts a second, smaller box inside a cow (its
+         * head, its rump): that goes. But among cows standing side by side it also boxes two as one, and
+         * then a cow's own box lies inside that one. With `apart`, a box big enough to be a cow by itself
+         * ([WHOLE] of the other) stays. Without it, any box mostly inside another goes: for a picture
+         * analysed in halves, where a cow across the join is boxed in pieces.
+         */
+        fun nms(dets: List<Det>, thr: Double = 0.5, apart: Boolean = true): List<Det> {
             val keep = ArrayList<Det>()
             // A box cut off by the edge of a half loses to a whole one of the same cow.
             for (d in dets.sortedByDescending { if (it.cut) it.score * 0.6 else it.score }) {
-                if (keep.none { iou(it.box, d.box) > thr || inside(d.box, it.box) > 0.7 }) keep.add(d)
+                if (keep.none { iou(it.box, d.box) > thr || (inside(d.box, it.box) > 0.7 && (!apart || d.cut || area(d.box) < WHOLE * area(it.box))) }) keep.add(d)
             }
             return keep
         }
@@ -237,10 +247,12 @@ class CowDetector(private val size: Int = 416) {
         val t4 = System.nanoTime()
         // Whole boxes first (a piece of a cow that's whole in the other half goes), then the pieces left
         // over are put together, then once more.
-        var dets: List<Det> = nms(nmsWithin(found))
+        // Cows side by side are kept apart only in a picture analysed whole (see nms).
+        val apart = rois.size == 1
+        var dets: List<Det> = nms(nmsWithin(found), apart = apart)
         if (rois.size > 1) {
             val vertical = rois[0][3] < 0.99
-            dets = nms(stitch(dets, vertical))
+            dets = nms(stitch(dets, vertical), apart = apart)
         }
         post += (System.nanoTime() - t4) / 1e6
         return DetFrame(dets, frame.width, frame.height, rois.size, prep, infer, post)

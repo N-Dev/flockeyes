@@ -26,8 +26,8 @@ find out (debug mode shows its working).
 - **A field count goes by where the cows stand.** The app works out how the phone is being turned from
   the pictures themselves, so a cow keeps its place however you pan, and cows too far off or too close
   together to tell apart are still counted one by one. On videos of cattle standing apart it was right or
-  one out; tight bunches came out a quarter to a third short (a cow hidden behind another can't be
-  counted); and the one video filmed while walking came out half as much again too high. So: stay in one
+  one out; cows shoulder to shoulder are now mostly counted, but tight bunches still come out short (a cow
+  hidden behind another can't be counted); and the one video filmed while walking came out half as much again too high. So: stay in one
   spot, pan slowly (it says so if you turn too fast), and for a herd on the move or bunched tight, bring
   them past a gate count. What was measured is in [docs/counting.md](docs/counting.md).
 - **It tells cows apart by the markings on their sides**, so it needs them side-on, big in the picture and

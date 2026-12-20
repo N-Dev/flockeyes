@@ -12,8 +12,11 @@ looking at them: where that was hard, a range is given. Read it as what to expec
 - **Cows too small in the picture aren't found**: far across a field, a cow about 3% of the picture wide
   is missed. Zoom in, or turn on "Far away" (the picture is then looked at in two halves, so everything
   is twice the size to the cow finder), which found them.
-- **Cows bunched together are undercounted**, by a quarter to a third in the tight bunches below: a cow
-  hidden behind another can't be counted by anything that looks.
+- **Cows bunched together are undercounted, less than they were.** Cows standing side by side, shoulder
+  to shoulder, are now mostly counted: `rade_c02` went from 8 to 11 of 11 or 12. Still missed: a cow
+  hidden behind another with only its head showing, and two cows the finder boxes as one without a box
+  for either (`rockhill20`, `rade_g01`, `rade_g02` are as short as before). A cow hidden behind another
+  can't be counted by anything that looks.
 - **Walk about while counting and it overcounts**: 9 for 6 in the one clip filmed on the move. A cow's
   place only means something from one spot, so stand still and turn. Cattle that are themselves on the
   move weren't measured (I couldn't count them by eye either): for those, use the gate count.
@@ -32,14 +35,23 @@ looking at them: where that was hard, a range is given. Read it as what to expec
 | `wilthen` | one near, the rest far across the field | 5 or 6 | 6 |
 | `rade_g07` | five or six grazing, close, half hiding each other | 5 or 6 | 5 |
 | `rockhill22` | seven about a yard | 7 | 7 |
-| `rockhill25` | seven or eight round a hay feeder | 7 or 8 | 7 |
+| `rockhill25` | seven or eight round a hay feeder | 7 or 8 | 8 |
 | `seebach2` | seven or eight, lying and standing on a slope | 7 or 8 | 8 |
 | `rockhill20` | six round a feeder, hiding each other | 6 | 4 |
 | `rade_g01`, `rade_g02` | about seven heifers in a tight bunch, close | about 7 | 5 |
-| `rade_c02` | eleven or twelve heifers shoulder to shoulder | 11 or 12 | 8 |
-| `appleton24` | thirteen to fifteen lying in long grass, far off, many of them white | 13 to 15 | 10 |
-| `appleton23` | seventeen or eighteen, some in a heap at one side | 17 or 18 | 16 |
+| `rade_c02` | eleven or twelve heifers shoulder to shoulder | 11 or 12 | 11 |
+| `appleton24` | thirteen to fifteen lying in long grass, far off, many of them white | 13 to 15 | 11 |
+| `appleton23` | seventeen or eighteen, some in a heap at one side | 17 or 18 | 18 |
 | `wendell05` | thirty or more heifers in a tight line, facing the camera | 30 or more | 21 |
+
+**Cows side by side.** The cow finder often boxes two cows standing shoulder to shoulder as one, and
+gives each its own box too. It used to throw away any box lying mostly inside another (meant for the
+extra box it puts on a cow's head or rump), and so lost the cow. Now a box big enough to be a cow by
+itself (0.4 of the other's area) stays. Before and after, in the table above: `rade_c02` 8 → 11,
+`appleton23` 16 → 18, `appleton24` 10 → 11, `rockhill25` 7 → 8 and `rade_g05` (two cows, one grazing
+behind the other) 1 → 2; every other clip counted the same, and none went over what can be seen. With
+"Far away" on, the old rule still applies (a cow across the join of the two halves is boxed in pieces,
+and keeping them overcounts), so its counts are as before.
 
 ## Panned
 
@@ -55,6 +67,10 @@ after each pass:
 | `appleton23` | 17 or 18 | 11 | 15 | 17 |
 | `rade_c02` | 11 or 12 | 8 | 8 | 9 |
 | `koeien` | 4 | 3 | 4 | 5 |
+
+Measured again since cows side by side are kept apart (window from 0.35 of the height down, turning
+0.07 of the picture a frame; these settings don't give exactly the counts above): `rade_c02` 7, 8, 8 →
+9, 9, 9; `appleton23` 10, 13, 14 → 11, 14, 15; the other four the same.
 
 Going back over cows already counted doesn't count them again where they stand apart (the yard). The
 counts that rise on later passes are mostly cows found late (boxes come and go among cows in a heap);
