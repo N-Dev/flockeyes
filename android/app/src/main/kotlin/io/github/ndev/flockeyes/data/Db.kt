@@ -23,6 +23,10 @@ class SightingRow(val t: Long, val cow: Int?, val dir: Int, val score: Double, v
  * the counts with who was counted. No video.
  */
 class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
+    // Every method holds this object's lock. A restore (see Backup) closes the database and puts another
+    // file in its place while holding it, so nothing can read or write, or open the old file again,
+    // half-way through.
+
     companion object {
         const val NAME = "flockeyes.db"
 
@@ -47,9 +51,11 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
 
     // ---------------------------------------------------------------- meta
+    @Synchronized
     fun meta(key: String): String? =
         readableDatabase.rawQuery("SELECT value FROM meta WHERE key = ?", arrayOf(key)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
+    @Synchronized
     fun setMeta(key: String, value: String) {
         val v = ContentValues()
         v.put("key", key)
@@ -58,6 +64,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
     }
 
     // ---------------------------------------------------------------- the herd
+    @Synchronized
     fun cows(): List<CowRow> =
         readableDatabase.rawQuery("SELECT id, name, tag, note, created, last_seen, seen FROM cows ORDER BY id", null).use { c ->
             val out = ArrayList<CowRow>()
@@ -83,15 +90,18 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
         }
     }
 
+    @Synchronized
     fun setThumb(id: Int, jpeg: ByteArray?) {
         val v = ContentValues()
         if (jpeg != null) v.put("thumb", jpeg) else v.putNull("thumb")
         writableDatabase.update("cows", v, "id = ?", arrayOf(id.toString()))
     }
 
+    @Synchronized
     fun thumb(id: Int): ByteArray? =
         readableDatabase.rawQuery("SELECT thumb FROM cows WHERE id = ?", arrayOf(id.toString())).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
 
+    @Synchronized
     fun hasThumb(id: Int): Boolean =
         readableDatabase.rawQuery("SELECT thumb IS NOT NULL FROM cows WHERE id = ?", arrayOf(id.toString())).use { c -> c.moveToFirst() && c.getInt(0) == 1 }
 
@@ -116,11 +126,13 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
         return writableDatabase.insert("views", null, v)
     }
 
+    @Synchronized
     fun deleteView(id: Long) {
         writableDatabase.delete("views", "id = ?", arrayOf(id.toString()))
     }
 
     /** A look's description worked out again with another recognition model. */
+    @Synchronized
     fun updateView(id: Long, emb: FloatArray, model: String) {
         val v = ContentValues()
         v.put("emb", bytes(emb))
@@ -129,6 +141,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
     }
 
     /** Every saved look, without its picture: for putting the herd together at start-up. */
+    @Synchronized
     fun views(): List<ViewRow> =
         readableDatabase.rawQuery("SELECT id, cow, emb, aspect, quality, added, model FROM views ORDER BY id", null).use { c ->
             val out = ArrayList<ViewRow>()
@@ -139,6 +152,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
         }
 
     /** One cow's looks with their pictures, best first. */
+    @Synchronized
     fun viewsOf(cow: Int): List<ViewRow> =
         readableDatabase.rawQuery("SELECT id, cow, crop, aspect, quality, added, model FROM views WHERE cow = ? ORDER BY quality DESC, id", arrayOf(cow.toString())).use { c ->
             val out = ArrayList<ViewRow>()
@@ -148,6 +162,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
             out
         }
 
+    @Synchronized
     fun crop(view: Long): ByteArray? =
         readableDatabase.rawQuery("SELECT crop FROM views WHERE id = ?", arrayOf(view.toString())).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
 
@@ -174,6 +189,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
     }
 
     // ---------------------------------------------------------------- counts
+    @Synchronized
     fun newCount(kind: String, name: String, started: Long, source: String, dir1: String, dir2: String, model: String): Long {
         val v = ContentValues()
         v.put("kind", kind)
@@ -196,6 +212,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
     }
 
     /** The count's figures so far (saved now and then while it runs, and when it ends). */
+    @Synchronized
     fun updateCount(id: Long, ended: Long, cows: Int, peak: Int, unknown: Int, fresh: Int, herd: Int, n1: Int, n2: Int) {
         val v = ContentValues()
         v.put("ended", ended)
@@ -209,6 +226,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
         writableDatabase.update("counts", v, "id = ?", arrayOf(id.toString()))
     }
 
+    @Synchronized
     fun renameCount(id: Long, name: String, note: String) {
         val v = ContentValues()
         v.put("name", name)
@@ -238,6 +256,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
         }
     }
 
+    @Synchronized
     fun counts(): List<CountInfo> =
         readableDatabase.rawQuery(
             "SELECT id, kind, name, started, ended, source, cows, peak, unknown, fresh, herd, dir1, dir2, n1, n2, note FROM counts ORDER BY started DESC",
@@ -256,8 +275,10 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
             out
         }
 
+    @Synchronized
     fun count(id: Long): CountInfo? = counts().firstOrNull { it.id == id }
 
+    @Synchronized
     fun sightings(count: Long): List<SightingRow> =
         readableDatabase.rawQuery("SELECT t, cow, dir, score, fresh FROM sightings WHERE session = ? ORDER BY t, id", arrayOf(count.toString())).use { c ->
             val out = ArrayList<SightingRow>()
@@ -266,6 +287,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
         }
 
     /** The counts a cow was counted in, most recent first: (count id, time, direction). */
+    @Synchronized
     fun sightingsOf(cow: Int, limit: Int = 30): List<Triple<Long, Long, Int>> =
         readableDatabase.rawQuery("SELECT session, t, dir FROM sightings WHERE cow = ? ORDER BY t DESC LIMIT $limit", arrayOf(cow.toString())).use { c ->
             val out = ArrayList<Triple<Long, Long, Int>>()

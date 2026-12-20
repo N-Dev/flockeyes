@@ -718,6 +718,29 @@ class ScanLogicTest {
     }
 
     @Test
+    fun aResetDuringAGateCountKeepsTheCowsThatCrossed() {
+        val f = gate()
+        // A cow crosses, and before it has walked out of view the tracks are reset (the phone was turned).
+        for (i in 0..24) f.step(mapOf(1 to Field.box(0.05 + 0.7 * i / 24, feet = 0.8, w = 0.2, h = 0.3)))
+        assertEquals(1, f.scan.session.tally[0])
+        val saved = f.scan.reset(f.now)
+        assertEquals(1, saved.size, "the crossing is handed back to be saved")
+        assertEquals(saved, f.scan.session.sightings)
+        assertEquals(1, saved.single().dir)
+        assertNotNull(saved.single().cowId, "and the cow is named, as when it walks out of view")
+        // Nothing is left behind to be saved twice when the count ends.
+        assertTrue(f.scan.stop(f.now).isEmpty())
+    }
+
+    @Test
+    fun aResetWhileNotCountingSavesNothing() {
+        val f = Field()
+        f.steps(5, mapOf(1 to Field.box(0.3)))
+        assertTrue(f.scan.reset(f.now).isEmpty())
+        assertTrue(f.scan.tracker.tracks.isEmpty())
+    }
+
+    @Test
     fun aCowStandingOnTheLineIsNotCountedBackAndForth() {
         val f = gate()
         val r = Random(3)

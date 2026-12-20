@@ -43,7 +43,10 @@ object Csv {
     fun time(t: Long, zone: ZoneId = ZoneId.systemDefault()): String = if (t <= 0) "" else DATE.format(Instant.ofEpochMilli(t).atZone(zone))
 
     fun cell(v: Any?): String {
-        val s = v?.toString() ?: ""
+        var s = v?.toString() ?: ""
+        // Text typed into the app (a cow's name, a note) that a spreadsheet would take for a formula is
+        // kept as text. Numbers are left alone, negative ones included.
+        if (v is String && s.isNotEmpty() && s[0] in "=+-@\t\r") s = "'" + s
         return if (s.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
     }
 
