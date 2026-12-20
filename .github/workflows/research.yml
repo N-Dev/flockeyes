@@ -36,6 +36,11 @@ jobs:
   research:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # The inputs reach the scripts as environment variables, never pasted into them: text typed into the
+    # form can't run as a command.
+    env:
+      JOB: ${{ inputs.job }}
+      LIST: ${{ inputs.list }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,7 +53,7 @@ jobs:
           set -e -o pipefail
           mkdir -p ci-out
           python -m pip install --upgrade pip > /dev/null
-          if [ "${{ inputs.job }}" = "pack" ]; then
+          if [ "$JOB" = "pack" ]; then
             pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu 2>&1 | tail -1
             pip install timm==1.0.12 huggingface_hub==0.26.5 safetensors==0.4.5 onnx==1.17.0 2>&1 | tail -1
           fi
@@ -86,12 +91,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
+          # The list names a file in tools/: letters, digits, - and _ only.
+          [[ "$LIST" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "Not a list name: $LIST"; exit 1; }
           sudo apt-get install -y -qq ffmpeg > /dev/null 2>&1 || true
-          python tools/fetch_clips.py build/clips "${{ inputs.list }}" 2>&1 | tee ci-out/clips.log
+          python tools/fetch_clips.py build/clips "$LIST" 2>&1 | tee ci-out/clips.log
           ls -la build/clips || true
           cp build/clips/*.json build/clips/*.jpg ci-out/ 2>/dev/null || true
           gh release view research > /dev/null 2>&1 || gh release create research --prerelease --latest=false --title "Research files" --notes "Not an app release."
-          gh release upload research "build/clips/${{ inputs.list }}.zip" --clobber
+          gh release upload research "build/clips/$LIST.zip" --clobber
 
       - name: Publish the log (research-ci branch)
         if: always()
@@ -100,7 +107,7 @@ jobs:
           JOB_STATUS: ${{ job.status }}
         run: |
           {
-            echo "# Research run ${GITHUB_RUN_NUMBER}: ${{ inputs.job }}"
+            echo "# Research run ${GITHUB_RUN_NUMBER}: $JOB"
             echo
             echo "Commit ${GITHUB_SHA}, $(date -u), job status: ${JOB_STATUS}"
           } > ci-out/README.md

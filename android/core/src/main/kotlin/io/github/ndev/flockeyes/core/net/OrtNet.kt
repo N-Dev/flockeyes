@@ -75,6 +75,12 @@ class OrtNet(private val env: OrtEnvironment, val session: OrtSession) : Net {
         throw IllegalStateException("Unsupported output type ${v.info.type}")
     }
 
+    /**
+     * Waits for a run in progress on another thread (the engine swaps a model when its settings change,
+     * and the camera or the recognition thread may be in the middle of using it): closing a session
+     * while ONNX Runtime is running it frees memory it is still using. A later run fails cleanly.
+     */
+    @Synchronized
     override fun close() {
         session.close()
     }

@@ -238,7 +238,10 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
         if (abs(a - aspect) > 0.01) {
             // First frame, or the phone turned round: the tracks don't fit the new picture.
             aspect = a
-            scan.reset()
+            val now = System.currentTimeMillis()
+            // During a count the cows in view are finished with first: crossings and names aren't lost.
+            val left = scan.reset(now)
+            if (running) save(left)
             applySettings()
         }
         val now = System.currentTimeMillis()

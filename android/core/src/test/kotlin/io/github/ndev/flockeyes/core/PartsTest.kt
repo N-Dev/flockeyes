@@ -126,6 +126,31 @@ class PartsTest {
     }
 
     @Test
+    fun textASpreadsheetWouldTakeForAFormulaIsKeptAsText() {
+        assertEquals("'=SUM(A1:A9)", Csv.cell("=SUM(A1:A9)"))
+        assertEquals("\"'=HYPERLINK(\"\"x\"\")\"", Csv.cell("=HYPERLINK(\"x\")"))
+        assertEquals("'+353 1", Csv.cell("+353 1"))
+        assertEquals("'@cow", Csv.cell("@cow"))
+        assertEquals("'-lame", Csv.cell("-lame"))
+        // Numbers are numbers, negative or not.
+        assertEquals("-3", Csv.cell(-3))
+        assertEquals("Daisy", Csv.cell("Daisy"))
+    }
+
+    @Test
+    fun cutOffJsonIsRefusedPlainly() {
+        for (bad in listOf("{", "{\"a\":", "[1,", "\"abc", "{\"a\":1", "[\"\\u12", "-", "1e", "{\"a\" 1}")) {
+            try {
+                Json.parse(bad)
+                throw AssertionError("parsed: $bad")
+            } catch (e: IllegalArgumentException) {
+                // as it should be
+            }
+        }
+        assertEquals(mapOf("a" to listOf(1.0, "x")), Json.parse("{\"a\":[1,\"x\"]}"))
+    }
+
+    @Test
     fun recognitionSettingsAreRead() {
         val c = ReidConfig.parse("""{"key":"megadescriptor-t-224-int8-1","size":224,"mean":[0.5,0.5,0.5],"std":[0.5,0.5,0.5],"dim":768,"match":0.62,"fresh":0.54,"margin":0.04,"name":"MegaDescriptor-T-224","licence":"CC BY-NC 4.0"}""")
         assertEquals("megadescriptor-t-224-int8-1", c.key)

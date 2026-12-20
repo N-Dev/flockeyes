@@ -296,13 +296,23 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
     /** The bars a look must clear. */
     fun bars(): Bars = Bars(opt.match, opt.fresh, opt.margin)
 
-    /** Forgets every track (the camera moved to another screen, or the settings changed). */
-    fun reset() = synchronized(herd) {
+    /**
+     * Forgets every track (the camera moved to another screen, the phone was turned, or the settings
+     * changed). During a count each track is finished with first, as if it had left the picture, so a
+     * cow that crossed the gate or was about to be named isn't lost. Returns the sightings to save.
+     */
+    fun reset(now: Long = System.currentTimeMillis()): List<Sighting> = synchronized(herd) {
+        val saved = ArrayList<Sighting>()
+        if (counting) {
+            val named = ArrayList<Track>()
+            for (tr in tracker.tracks) finish(tr, now, saved, named, ending = true)
+        }
         tracker.flush()
         flash.clear()
         // Places from before can't be found by where they are in a picture that's a different shape.
         panner.reset()
         lap++
+        saved
     }
 
     // ---------------------------------------------------------------- frames

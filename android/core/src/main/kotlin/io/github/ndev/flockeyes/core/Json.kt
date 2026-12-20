@@ -5,12 +5,19 @@ package io.github.ndev.flockeyes.core
  * are lists, numbers are doubles.
  */
 object Json {
+    /** Throws IllegalArgumentException for anything that isn't well-formed JSON, a cut-off file included. */
     fun parse(text: String): Any? {
         val p = Parser(text)
-        val v = p.value()
-        p.ws()
-        require(p.i == text.length) { "Unexpected text after JSON at ${p.i}" }
-        return v
+        try {
+            val v = p.value()
+            p.ws()
+            require(p.i == text.length) { "Unexpected text after JSON at ${p.i}" }
+            return v
+        } catch (e: IndexOutOfBoundsException) {
+            throw IllegalArgumentException("Unexpected end of JSON", e)
+        } catch (e: NumberFormatException) {
+            throw IllegalArgumentException("Bad number in JSON at ${p.i}", e)
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
