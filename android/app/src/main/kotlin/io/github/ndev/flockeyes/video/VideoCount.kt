@@ -225,7 +225,7 @@ fun VideoCountScreen(uri: Uri, onClose: () -> Unit) {
                 job?.cancelled = true
                 onClose()
             }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = C.text) }
-            Text("Count the cows in a video", color = C.text, style = HEAD, fontSize = 28.sp)
+            Text("Count the cows in a video", color = C.text, style = HEAD, fontSize = 25.sp, maxLines = 1)
         }
         val l = loaded
         if (failure != null) {

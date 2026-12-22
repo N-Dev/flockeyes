@@ -78,7 +78,7 @@ fun DebugScreen(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.bg).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = C.text) }
-            Text("Debug log", color = C.text, style = HEAD, fontSize = 22.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Text("Debug log", color = C.text, style = HEAD, fontSize = 19.sp, maxLines = 1, modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 copy(context, "Flock Eyes diagnostics", diagnostics(context))
             }) { Text("Copy", color = C.accent) }

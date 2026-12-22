@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.NotificationManager
+import android.app.UiAutomation
 import android.content.Intent
 import android.location.Criteria
 import android.location.Location
@@ -232,6 +233,11 @@ class ScreensTest {
             // The screen is a frame behind what the test can read.
             Thread.sleep(400)
             Shots.take("31-video-counting")
+            // And as it is without: the cows it can tell wear tags.
+            app.prefs.debug = false
+            compose.waitUntil(300_000) { compose.onAllNodesWithText("(2 new)", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(400)
+            Shots.take("34-video-tags")
             waitForText("Done:", substring = true, timeoutMs = 600_000)
             app.prefs.debug = false
             settle(1500)
@@ -456,6 +462,9 @@ class ScreensTest {
             compose.onNodeWithTag("tab-$tab").performClick()
             waitForText(text)
         }
+        fun turn(way: Int) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(way)
+        }
         go("settings", "RECOGNISING COWS")
         settle(1500)
         val clip = Shots.clip("heap")
@@ -477,11 +486,11 @@ class ScreensTest {
             go("field", "Finish and save")
             settle(2500)
             Shots.take("51-field-counting")
-            shell("wm size 1688x780")
+            turn(UiAutomation.ROTATION_FREEZE_90)
             settle(3000)
             Shots.take("52-field-side")
             compose.onNodeWithText("Finish and save").assertExists()
-            shell("wm size 780x1688")
+            turn(UiAutomation.ROTATION_FREEZE_0)
             settle(2000)
             app.field.stop()
             waitForText("Start counting")
@@ -495,10 +504,10 @@ class ScreensTest {
             go("gate", "Stop and save")
             settle(2500)
             Shots.take("53-gate-counting")
-            shell("wm size 1688x780")
+            turn(UiAutomation.ROTATION_FREEZE_90)
             settle(3000)
             Shots.take("54-gate-side")
-            shell("wm size 780x1688")
+            turn(UiAutomation.ROTATION_FREEZE_0)
             settle(2000)
             compose.onNodeWithText("Dim").performClick()
             waitForText("tap to wake", substring = true)
@@ -516,6 +525,8 @@ class ScreensTest {
             settle(1500)
             Shots.take("57-counts")
         } finally {
+            turn(UiAutomation.ROTATION_FREEZE_0)
+            turn(UiAutomation.ROTATION_UNFREEZE)
             shell("wm size reset")
             shell("wm density reset")
             settle(2000)

@@ -12,7 +12,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -389,7 +388,9 @@ fun GateScreen() {
                             place = place, onPlace = { place = it },
                         )
                     } else {
-                        GatePanel(ui, now, (config.screenHeightDp * 0.24f).dp.coerceIn(118.dp, 196.dp))
+                        // Half the panel each, less its edges and the gap between them.
+                        val wide = ((if (landscape) SIDE else config.screenWidthDp) - 32 - 12) / 2
+                        GatePanel(ui, now, wide.dp, (config.screenHeightDp * 0.24f).dp.coerceIn(118.dp, 196.dp))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -430,7 +431,7 @@ fun GateScreen() {
         if (landscape) {
             Row(Modifier.fillMaxSize()) {
                 stage(Modifier.weight(1f).fillMaxHeight())
-                panel(Modifier.width(320.dp).fillMaxHeight().background(C.bg).statusBarsPadding())
+                panel(Modifier.width(SIDE.dp).fillMaxHeight().background(C.bg).statusBarsPadding())
             }
         } else {
             Column(Modifier.fillMaxSize()) {
@@ -458,18 +459,18 @@ private fun batteryLevel(context: android.content.Context): Pair<Int, Boolean>? 
     if (level < 0 || level > 100) null else level to bm.isCharging
 }.getOrNull()
 
+/** How wide the panel is beside the picture, the phone on its side (dp). */
+private const val SIDE = 320
+
 @Composable
-private fun ColumnScope.GatePanel(ui: ScanUi, now: Long, tagHeight: Dp) {
+private fun ColumnScope.GatePanel(ui: ScanUi, now: Long, tagWidth: Dp, tagHeight: Dp) {
     val app = App.instance
     val prefs = app.prefs
     val data by app.dataVersion.collectAsState()
     // Two tags side by side: cows out on the yellow one, back on the white.
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val wide = (maxWidth - 12.dp) / 2
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            EarTag("${ui.n1}", wide, tagHeight) { Way(prefs.dir1) }
-            EarTag("${ui.n2}", wide, tagHeight, plain = true) { Way(prefs.dir2) }
-        }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        EarTag("${ui.n1}", tagWidth, tagHeight) { Way(prefs.dir1) }
+        EarTag("${ui.n2}", tagWidth, tagHeight, plain = true) { Way(prefs.dir2) }
     }
     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(if (ui.running) clock(now - ui.started) else "Not counting", color = C.text, style = HEAD, fontSize = 24.sp, lineHeight = 28.sp, modifier = Modifier.padding(end = 10.dp))
