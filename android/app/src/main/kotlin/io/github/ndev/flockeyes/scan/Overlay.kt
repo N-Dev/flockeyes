@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,9 +31,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -230,6 +233,35 @@ fun CowOverlay(
                 paint.textAlign = android.graphics.Paint.Align.LEFT
                 canvas.drawText(label, cx + 8.dp.toPx(), cy + th / 2 + paint.textSize * 0.35f, paint)
             }
+        }
+    }
+}
+
+/** How wide the panel is beside the picture, the phone on its side (dp). */
+const val SIDE = 320
+
+/**
+ * The camera picture with a panel below it, or beside it with the phone on its side. Both are the same two
+ * things laid out differently: in a Row or else a Column they'd be thrown away and made again when the
+ * phone is turned, the camera with them, and its picture could stay black.
+ */
+@Composable
+fun PictureAndPanel(landscape: Boolean, panelMax: Dp, picture: @Composable () -> Unit, panel: @Composable () -> Unit) {
+    Layout(
+        content = {
+            Box(propagateMinConstraints = true) { picture() }
+            Box(propagateMinConstraints = true) { panel() }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { (pic, side), c ->
+        val w = c.maxWidth
+        val h = c.maxHeight
+        val p = if (landscape) side.measure(Constraints.fixed(SIDE.dp.roundToPx().coerceAtMost(w), h))
+        else side.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = panelMax.roundToPx().coerceAtMost(h)))
+        val shown = if (landscape) pic.measure(Constraints.fixed(w - p.width, h)) else pic.measure(Constraints.fixed(w, h - p.height))
+        layout(w, h) {
+            shown.place(0, 0)
+            if (landscape) p.place(w - p.width, 0) else p.place(0, h - p.height)
         }
     }
 }

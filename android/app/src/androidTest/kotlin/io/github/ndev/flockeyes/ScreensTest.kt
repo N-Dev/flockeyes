@@ -462,6 +462,25 @@ class ScreensTest {
             compose.onNodeWithTag("tab-$tab").performClick()
             waitForText(text)
         }
+        /** The camera's picture (the emulator's is brightly coloured) is on the screen, not just black. */
+        fun pictureShows(which: String) {
+            var share = 0f
+            compose.waitUntil(15_000) {
+                val b = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false)
+                if (b != null) {
+                    var n = 0
+                    var bright = 0
+                    for (y in b.height / 5 until b.height * 2 / 5 step 6) for (x in b.width / 10 until b.width / 2 step 6) {
+                        n++
+                        val c = b.getPixel(x, y)
+                        if (maxOf(android.graphics.Color.red(c), android.graphics.Color.green(c), android.graphics.Color.blue(c)) > 60) bright++
+                    }
+                    share = bright.toFloat() / n
+                }
+                share > 0.15f
+            }
+            Shots.log("the camera's picture shows: $which, %.2f".format(share))
+        }
         fun turn(way: Int) {
             InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(way)
         }
@@ -486,12 +505,15 @@ class ScreensTest {
             go("field", "Finish and save")
             settle(2500)
             Shots.take("51-field-counting")
+            pictureShows("51-field-counting")
             turn(UiAutomation.ROTATION_FREEZE_90)
             settle(3000)
             Shots.take("52-field-side")
+            pictureShows("52-field-side")
             compose.onNodeWithText("Finish and save").assertExists()
             turn(UiAutomation.ROTATION_FREEZE_0)
             settle(2000)
+            pictureShows("field, upright again")
             app.field.stop()
             waitForText("Start counting")
             app.prefs.dir1 = "Out to field"
@@ -504,9 +526,11 @@ class ScreensTest {
             go("gate", "Stop and save")
             settle(2500)
             Shots.take("53-gate-counting")
+            pictureShows("53-gate-counting")
             turn(UiAutomation.ROTATION_FREEZE_90)
             settle(3000)
             Shots.take("54-gate-side")
+            pictureShows("54-gate-side")
             turn(UiAutomation.ROTATION_FREEZE_0)
             settle(2000)
             compose.onNodeWithText("Dim").performClick()

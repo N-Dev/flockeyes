@@ -16,14 +16,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -331,17 +328,12 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
             }
         }
 
-        if (landscape) {
-            Row(Modifier.fillMaxSize()) {
-                stage(Modifier.weight(1f).fillMaxHeight())
-                panel(Modifier.width(320.dp).fillMaxHeight().background(C.bg).statusBarsPadding())
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                stage(Modifier.weight(1f).fillMaxWidth())
-                panel(Modifier.fillMaxWidth().heightIn(max = (config.screenHeightDp * 0.5f).dp.coerceAtMost(440.dp)))
-            }
-        }
+        // The counts are below the picture, or beside it with the phone on its side.
+        PictureAndPanel(
+            landscape, (config.screenHeightDp * 0.5f).dp.coerceAtMost(440.dp),
+            picture = { stage(Modifier.fillMaxSize()) },
+            panel = { panel(if (landscape) Modifier.background(C.bg).statusBarsPadding() else Modifier) },
+        )
         StatusBarShade()
 
         SnackbarHost(snack, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 48.dp)) { d ->

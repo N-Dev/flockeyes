@@ -18,11 +18,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -428,18 +426,12 @@ fun GateScreen() {
             }
         }
 
-        if (landscape) {
-            Row(Modifier.fillMaxSize()) {
-                stage(Modifier.weight(1f).fillMaxHeight())
-                panel(Modifier.width(SIDE.dp).fillMaxHeight().background(C.bg).statusBarsPadding())
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                stage(Modifier.weight(1f).fillMaxWidth())
-                val share = if (editing) 0.55f else 0.5f
-                panel(Modifier.fillMaxWidth().heightIn(max = (config.screenHeightDp * share).dp.coerceAtMost(if (editing) 480.dp else 440.dp)))
-            }
-        }
+        // The counts are below the picture, or beside it with the phone on its side.
+        PictureAndPanel(
+            landscape, (config.screenHeightDp * (if (editing) 0.55f else 0.5f)).dp.coerceAtMost(if (editing) 480.dp else 440.dp),
+            picture = { stage(Modifier.fillMaxSize()) },
+            panel = { panel(if (landscape) Modifier.background(C.bg).statusBarsPadding() else Modifier) },
+        )
         StatusBarShade()
 
         if (dimmed) DimScreen(ui, now, battery) {
@@ -458,9 +450,6 @@ private fun batteryLevel(context: android.content.Context): Pair<Int, Boolean>? 
     val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     if (level < 0 || level > 100) null else level to bm.isCharging
 }.getOrNull()
-
-/** How wide the panel is beside the picture, the phone on its side (dp). */
-private const val SIDE = 320
 
 @Composable
 private fun ColumnScope.GatePanel(ui: ScanUi, now: Long, tagWidth: Dp, tagHeight: Dp) {
