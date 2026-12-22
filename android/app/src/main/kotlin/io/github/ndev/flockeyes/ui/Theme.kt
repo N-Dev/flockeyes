@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -123,9 +124,9 @@ private val TYPE = Typography().run {
         displayLarge = displayLarge.head(), displayMedium = displayMedium.head(), displaySmall = displaySmall.head(),
         headlineLarge = headlineLarge.head(), headlineMedium = headlineMedium.head(), headlineSmall = headlineSmall.head().copy(fontSize = 27.sp, lineHeight = 30.sp),
         titleLarge = titleLarge.head(), titleMedium = titleMedium.ours(), titleSmall = titleSmall.ours(),
-        // What a Text is written in unless it says otherwise.
+        // What a Text is written in unless it says otherwise. All three in em: a field's label goes from one to another.
         bodyLarge = bodyLarge.ours().copy(letterSpacing = 0.sp, lineHeight = 1.35.em),
-        bodyMedium = bodyMedium.ours().copy(fontSize = 15.sp, letterSpacing = 0.sp, lineHeight = 1.35.em), bodySmall = bodySmall.ours().copy(fontSize = 13.sp),
+        bodyMedium = bodyMedium.ours().copy(fontSize = 15.sp, letterSpacing = 0.sp, lineHeight = 1.35.em), bodySmall = bodySmall.ours().copy(fontSize = 13.sp, letterSpacing = 0.sp, lineHeight = 1.35.em),
         labelLarge = labelLarge.ours().copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp), labelMedium = labelMedium.ours(), labelSmall = labelSmall.ours(),
     )
 }
@@ -297,7 +298,7 @@ private val BUTTON = RoundedCornerShape(14.dp)
 fun Button(
     onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     colors: ButtonColors = ButtonDefaults.buttonColors(containerColor = C.accent, contentColor = C.onAccent), content: @Composable RowScope.() -> Unit,
-) = androidx.compose.material3.Button(onClick, modifier.heightIn(min = 48.dp), enabled, BUTTON, colors, content = content)
+) = androidx.compose.material3.Button(onClick, modifier.heightIn(min = 48.dp), enabled, BUTTON, colors, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp), content = content)
 
 @Composable
 fun OutlinedButton(
@@ -305,7 +306,7 @@ fun OutlinedButton(
     colors: ButtonColors = ButtonDefaults.outlinedButtonColors(contentColor = C.text), content: @Composable RowScope.() -> Unit,
 ) = androidx.compose.material3.OutlinedButton(
     onClick, modifier.heightIn(min = 48.dp), enabled, BUTTON, colors,
-    border = BorderStroke(2.dp, if (enabled) colors.contentColor else C.line), content = content,
+    border = BorderStroke(2.dp, if (enabled) colors.contentColor else C.line), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp), content = content,
 )
 
 /** A message that comes up over the camera picture. */
@@ -362,8 +363,8 @@ fun Segmented(options: List<Pair<String, String>>, selected: String, modifier: M
 @Composable
 fun SettingRow(title: String, sub: String? = null, control: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Text(title, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        if (sub != null) Text(sub, color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp))
+        Text(title, color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        if (sub != null) Text(sub, color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 2.dp))
         Spacer(Modifier.height(8.dp))
         control()
     }
@@ -373,19 +374,22 @@ fun SettingRow(title: String, sub: String? = null, control: @Composable () -> Un
 fun SwitchRow(title: String, sub: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            if (sub != null) Text(sub, color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(title, color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            if (sub != null) Text(sub, color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 2.dp))
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = C.accent, checkedThumbColor = C.tag))
     }
 }
 
+/** Round what is white over the camera picture, where the sky may be white too. */
+private val EDGE = Color(0x4014140F)
+
 /** A label over the camera picture: white, like a card laid on it. */
 @Composable
 fun Pill(text: String, modifier: Modifier = Modifier, dot: Color? = null, background: Color = C.surface) {
     Row(
-        modifier.clip(RoundedCornerShape(8.dp)).background(background).padding(horizontal = 11.dp, vertical = 7.dp),
+        modifier.clip(RoundedCornerShape(8.dp)).background(background).border(1.dp, EDGE, RoundedCornerShape(8.dp)).padding(horizontal = 11.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dot != null) {
@@ -401,7 +405,7 @@ fun Pill(text: String, modifier: Modifier = Modifier, dot: Color? = null, backgr
 fun RoundButton(icon: ImageVector, description: String, on: Boolean = false, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.padding(start = 6.dp).size(46.dp).clip(RoundedCornerShape(10.dp)).background(if (on) C.tag else C.surface),
+        modifier = Modifier.padding(start = 6.dp).size(46.dp).clip(RoundedCornerShape(10.dp)).background(if (on) C.tag else C.surface).border(1.dp, EDGE, RoundedCornerShape(10.dp)),
         colors = IconButtonDefaults.iconButtonColors(contentColor = C.text),
     ) { Icon(icon, contentDescription = description, modifier = Modifier.size(24.dp)) }
 }

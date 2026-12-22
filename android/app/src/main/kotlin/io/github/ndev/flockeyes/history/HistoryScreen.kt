@@ -162,7 +162,7 @@ fun HistoryScreen() {
                         Text(
                             "${dayLabel(c.started)} ${timeLabel(c.started)} · " + (if (c.kind == "gate") "gate: ${c.dir1} ${c.n1}, ${c.dir2} ${c.n2}" else "field" + (if (c.fresh > 0) ", ${c.fresh} new" else "")) +
                                 (if (c.source == "video") " · from a video" else ""),
-                            color = C.muted, fontSize = 14.5.sp, maxLines = 1,
+                            color = C.muted, fontSize = 14.5.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = C.muted)

@@ -260,7 +260,7 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
         val panel: @Composable (Modifier) -> Unit = { m ->
             Column(m.background(C.bg).padding(start = 16.dp, end = 16.dp, top = if (landscape) 12.dp else 0.dp, bottom = 14.dp)) {
                 Row(Modifier.fillMaxWidth().height(tagHeight - lift), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    EarTag(if (ui.running) "${ui.count}" else "–", tagHeight * 0.86f, tagHeight, Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true))
+                    EarTag(if (ui.running) "${ui.count}" else "0", tagHeight * 0.86f, tagHeight, Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true))
                     Column(Modifier.weight(1f).padding(top = if (landscape) 0.dp else 10.dp)) {
                         Text(if (ui.running) (if (ui.count == 1) "cow counted" else "cows counted") else "Not counting", color = C.text, style = HEAD, fontSize = 28.sp, lineHeight = 30.sp, maxLines = 1)
                         Text(

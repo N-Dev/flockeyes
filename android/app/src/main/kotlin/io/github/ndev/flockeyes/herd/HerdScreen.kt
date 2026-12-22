@@ -261,7 +261,7 @@ fun HerdScreen() {
                             // Its number is on the tag: the name goes beside it.
                             Text(c.name, color = C.text, style = HEAD, fontSize = 26.sp, lineHeight = 30.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                (if (c.seen == 0) "Not in a count yet" else agoLabel(c.lastSeen)) + (if (c.tag.trim().length > 5) " · ${c.tag.trim()}" else ""),
+                                if (c.seen == 0) "Not in a count yet" else agoLabel(c.lastSeen),
                                 color = if (c.seen > 0 && newest - c.lastSeen > 2 * DAY_MS) C.red else C.muted,
                                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
