@@ -3,7 +3,6 @@ package io.github.ndev.flockeyes.history
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +33,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,8 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ndev.flockeyes.App
@@ -67,14 +65,16 @@ import io.github.ndev.flockeyes.scan.fieldColors
 import io.github.ndev.flockeyes.ui.C
 import io.github.ndev.flockeyes.ui.Card
 import io.github.ndev.flockeyes.ui.Confirm
+import io.github.ndev.flockeyes.ui.EarTag
+import io.github.ndev.flockeyes.ui.HEAD
+import io.github.ndev.flockeyes.ui.OutlinedButton
 import io.github.ndev.flockeyes.ui.SectionTitle
+import io.github.ndev.flockeyes.ui.TNUM
 import io.github.ndev.flockeyes.ui.cows
 import io.github.ndev.flockeyes.ui.dayLabel
 import io.github.ndev.flockeyes.ui.timeLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-private val TNUM = TextStyle(fontFeatureSettings = "tnum")
 
 /** What a count is called in lists. */
 fun countTitle(c: CountInfo): String = c.name.ifBlank { if (c.kind == "gate") "Gate" else "Field" }
@@ -123,8 +123,8 @@ fun HistoryScreen() {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Counts", color = C.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(if (list.isEmpty()) "Nothing counted yet" else "${list.size} saved", color = C.muted, fontSize = 13.sp)
+                Text("Counts", color = C.text, style = HEAD, fontSize = 44.sp, lineHeight = 46.sp)
+                Text(if (list.isEmpty()) "Nothing counted yet" else "${list.size} saved", color = C.muted, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = C.text) }
@@ -142,10 +142,10 @@ fun HistoryScreen() {
         }
         if (list.isEmpty()) {
             Card(Modifier.padding(top = 16.dp)) {
-                Text("Counts you save appear here", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Counts you save appear here", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "Count a field in the Field tab, or cows passing a gap in the Gate tab. Each saved count lists who was counted, and can be shared as a spreadsheet file.",
-                    color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+                    color = C.muted, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }
@@ -155,16 +155,14 @@ fun HistoryScreen() {
                     Modifier.fillMaxWidth().testTag("count-${c.id}").clickable { page = c.id }.padding(vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        "${c.count}", color = C.accent, fontSize = 26.sp, fontWeight = FontWeight.Bold, style = TNUM,
-                        modifier = Modifier.padding(end = 14.dp),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(countTitle(c), color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    // A field count on a yellow tag, a gate count on a white one.
+                    EarTag("${c.count}", 58.dp, 64.dp, plain = c.kind == "gate")
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(countTitle(c), color = C.text, style = HEAD, fontSize = 24.sp, lineHeight = 28.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             "${dayLabel(c.started)} ${timeLabel(c.started)} · " + (if (c.kind == "gate") "gate: ${c.dir1} ${c.n1}, ${c.dir2} ${c.n2}" else "field" + (if (c.fresh > 0) ", ${c.fresh} new" else "")) +
                                 (if (c.source == "video") " · from a video" else ""),
-                            color = C.muted, fontSize = 12.5.sp, maxLines = 1,
+                            color = C.muted, fontSize = 14.5.sp, maxLines = 1,
                         )
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = C.muted)
@@ -199,45 +197,45 @@ private fun CountScreen(c: CountInfo, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = C.text) }
-            Text(countTitle(c), color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(countTitle(c), color = C.text, style = HEAD, fontSize = 28.sp, modifier = Modifier.weight(1f), maxLines = 1)
             TextButton(onClick = { renaming = true }) { Text("Rename", color = C.accent) }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Card {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("${c.count}", color = C.accent, fontSize = 48.sp, fontWeight = FontWeight.Bold, style = TNUM, modifier = Modifier.padding(end = 10.dp))
-                    Column(Modifier.padding(bottom = 8.dp)) {
-                        Text(if (c.kind == "gate") (if (c.count == 1) "crossing" else "crossings") else (if (c.count == 1) "cow counted" else "cows counted"), color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EarTag("${c.count}", 92.dp, 104.dp, plain = c.kind == "gate")
+                    Column(Modifier.padding(start = 14.dp)) {
+                        Text(if (c.kind == "gate") (if (c.count == 1) "crossing" else "crossings") else (if (c.count == 1) "cow counted" else "cows counted"), color = C.text, style = HEAD, fontSize = 26.sp, lineHeight = 30.sp)
                         Text(
                             "${dayLabel(c.started)} ${timeLabel(c.started)} to ${timeLabel(c.ended)}" + (if (c.source == "video") " · counted from a video" else ""),
-                            color = C.muted, fontSize = 12.5.sp,
+                            color = C.muted, fontSize = 14.5.sp,
                         )
                     }
                 }
                 if (c.kind == "gate") {
-                    Text("${c.dir1}: ${c.n1} · ${c.dir2}: ${c.n2}", color = C.text, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text("${c.dir1}: ${c.n1} · ${c.dir2}: ${c.n2}", color = C.text, fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp))
                 } else {
                     val named = sightings.count { it.cowId != null }
                     Text(
                         "$named known by their markings" + (if (c.unknown > 0) ", ${c.unknown} not recognised" else "") + " · most in view at once ${c.peak}" +
                             (if (c.fresh > 0) " · ${c.fresh} learnt as new" else ""),
-                        color = C.text, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp),
+                        color = C.text, fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp),
                     )
                     if (c.count > named + c.unknown) {
                         Text(
                             "The others were counted by where they stood: too far off, hidden or too close together to tell apart by their markings.",
-                            color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp),
+                            color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 }
-                if (c.note.isNotBlank()) Text(c.note, color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                if (c.note.isNotBlank()) Text(c.note, color = C.muted, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
             }
 
             c.spot?.let { s ->
                 SectionTitle("WHERE")
                 Card {
-                    Text(s.text(), color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, style = TNUM)
-                    Text(s.accuracyText().replaceFirstChar { it.uppercase() }, color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp))
+                    Text(s.text(), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, style = TNUM)
+                    Text(s.accuracyText().replaceFirstChar { it.uppercase() }, color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 2.dp))
                     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
                             if (!Share.map(context, s, countTitle(c))) Toast.makeText(context, "No maps app on this phone", Toast.LENGTH_LONG).show()
@@ -252,7 +250,7 @@ private fun CountScreen(c: CountInfo, onClose: () -> Unit) {
 
             SectionTitle(if (c.kind == "gate") "WENT THROUGH" else "COUNTED")
             Card {
-                if (sightings.isEmpty()) Text("No cows were recognised in this count.", color = C.muted, fontSize = 13.sp)
+                if (sightings.isEmpty()) Text("No cows were recognised in this count.", color = C.muted, fontSize = 15.sp)
                 for (s in sightings) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (s.cowId != null) {
@@ -263,12 +261,12 @@ private fun CountScreen(c: CountInfo, onClose: () -> Unit) {
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(
                                 if (s.cowId == null) "Not recognised" else (s.tag.ifBlank { s.cow }) + (if (s.fresh) " · new" else ""),
-                                color = if (s.cowId == null) C.muted else C.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                                color = if (s.cowId == null) C.muted else C.text, fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                             )
                             Text(
                                 timeLabel(s.t) + (if (s.dir == 1) " · ${c.dir1}" else if (s.dir == 2) " · ${c.dir2}" else "") +
                                     (if (debug && s.cowId != null && !s.fresh) " · %.2f".format(s.score) else ""),
-                                color = C.muted, fontSize = 12.5.sp, maxLines = 1,
+                                color = C.muted, fontSize = 14.5.sp, maxLines = 1,
                             )
                         }
                     }
@@ -278,7 +276,7 @@ private fun CountScreen(c: CountInfo, onClose: () -> Unit) {
             if (missing.isNotEmpty()) {
                 SectionTitle("NOT SEEN (${missing.size})")
                 Card {
-                    Text("Cows in the herd that weren’t recognised in this count.", color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    Text("Cows in the herd that weren’t recognised in this count.", color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(bottom = 8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for ((id, label) in missing.take(120)) Chip(label) { app.openCow.value = id }
                     }

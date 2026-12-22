@@ -403,7 +403,7 @@ class ScreensTest {
             waitForText("Start counting")
             compose.waitUntil(90_000) { app.gate.ui.value.ready }
             compose.onNodeWithText("Start counting").performClick()
-            waitForText("Stop")
+            waitForText("Stop and save")
             compose.waitUntil(10_000) { BackgroundService.running.value }
             val nm = app.getSystemService(NotificationManager::class.java)
             compose.waitUntil(10_000) { nm.activeNotifications.any { it.id == BackgroundService.NOTE_ID } }
@@ -415,6 +415,11 @@ class ScreensTest {
             Shots.take("16-gate-dimmed")
             compose.onNodeWithText("tap to wake", substring = true).performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("tap to wake", substring = true).fetchSemanticsNodes().isEmpty() }
+            // Dimmed by hand: at once, and woken the same way.
+            compose.onNodeWithText("Dim").performClick()
+            waitForText("tap to wake", timeoutMs = 1_500, substring = true)
+            compose.onNodeWithText("tap to wake", substring = true).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("tap to wake", substring = true).fetchSemanticsNodes().isEmpty() }
             // Leave the app: the camera and the counting go on.
             InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             Thread.sleep(3000)
@@ -424,9 +429,9 @@ class ScreensTest {
             Shots.log("background: ${after - before} frames analysed in 6 s with the app in the background")
             assertTrue("frames analysed in the background ($before to $after)", after > before)
             app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-            waitForText("Stop")
+            waitForText("Stop and save")
             settle()
-            compose.onNodeWithText("Stop").performClick()
+            compose.onNodeWithText("Stop and save").performClick()
             waitForText("See it")
             compose.waitUntil(10_000) { !BackgroundService.running.value }
             Shots.take("17-gate-stopped")
@@ -434,6 +439,80 @@ class ScreensTest {
             if (app.gate.ui.value.running) app.gate.stop()
             p.backgroundCounting = false
             p.dimAfter = 60
+        }
+    }
+
+    /** The screens at the size of an ordinary phone (the emulator's own is a very small one), upright and on its side, with counts going. */
+    @Test
+    fun screensOfAnOrdinaryPhone() {
+        fun go(tab: String, text: String) {
+            compose.onNodeWithTag("tab-$tab").performClick()
+            waitForText(text)
+        }
+        go("settings", "RECOGNISING COWS")
+        settle(1500)
+        val clip = Shots.clip("heap")
+        val now = System.currentTimeMillis()
+        try {
+            shell("wm size 780x1688")
+            shell("wm density 320")
+            settle(3000)
+            Shots.take("40-settings")
+            // Learnt while watching from another tab, so that the camera doesn't feed the counter too.
+            val t = feed(app.field, 2, 1000.0, 400.0) { Shots.frame(clip[it]) }
+            app.field.start()
+            feed(app.field, clip.size, t, 400.0) { Shots.frame(clip[it]) }
+            assertEquals(2, app.herd.size)
+            synchronized(app.herd) {
+                app.herd.rename(app.herd.cows[0], "Bluebell", "", "")
+                app.herd.rename(app.herd.cows[1], "Daisy", "IE 14 12345 0231", "")
+            }
+            go("field", "Finish and save")
+            settle(2500)
+            Shots.take("41-field-counting")
+            shell("wm size 1688x780")
+            settle(3000)
+            Shots.take("42-field-side")
+            compose.onNodeWithText("Finish and save").assertExists()
+            shell("wm size 780x1688")
+            settle(2000)
+            app.field.stop()
+            waitForText("Start counting")
+            app.prefs.dir1 = "Out to field"
+            app.prefs.dir2 = "Back in"
+            app.gate.reconfigure()
+            app.gate.start("Yard gate")
+            var u = feed(app.gate, 23, 1000.0) { i -> Shots.field(1280, 720, listOf(Placed(Shots.single("cow_a1"), 20 + 840 * i / 22, 250, 400))) }
+            u = feed(app.gate, 10, u) { Shots.field(1280, 720, emptyList()) }
+            assertTrue("$u ms in, a cow has gone out", app.gate.ui.value.n1 == 1)
+            go("gate", "Stop and save")
+            settle(2500)
+            Shots.take("43-gate-counting")
+            shell("wm size 1688x780")
+            settle(3000)
+            Shots.take("44-gate-side")
+            shell("wm size 780x1688")
+            settle(2000)
+            compose.onNodeWithText("Dim").performClick()
+            waitForText("tap to wake", substring = true)
+            settle()
+            Shots.take("45-gate-dimmed")
+            compose.onNodeWithText("tap to wake", substring = true).performClick()
+            waitForText("Stop and save")
+            app.gate.stop()
+            waitForText("Set up")
+            go("herd", "${app.herd.size} cows known")
+            waitForText("Bluebell")
+            settle(2500)
+            Shots.take("46-herd")
+            go("history", "2 saved")
+            settle(1500)
+            Shots.take("47-counts")
+        } finally {
+            shell("wm size reset")
+            shell("wm density reset")
+            settle(2000)
+            Shots.log("ordinary phone: ${(System.currentTimeMillis() - now) / 1000} s")
         }
     }
 

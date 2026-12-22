@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -25,21 +24,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -65,9 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ndev.flockeyes.App
@@ -76,18 +72,22 @@ import io.github.ndev.flockeyes.camera.CameraHost
 import io.github.ndev.flockeyes.camera.CameraPreview
 import io.github.ndev.flockeyes.camera.CameraUse
 import io.github.ndev.flockeyes.camera.zoomSteps
+import io.github.ndev.flockeyes.ui.Button
 import io.github.ndev.flockeyes.ui.C
 import io.github.ndev.flockeyes.ui.Confirm
-import io.github.ndev.flockeyes.ui.Pill
+import io.github.ndev.flockeyes.ui.EarTag
+import io.github.ndev.flockeyes.ui.HEAD
+import io.github.ndev.flockeyes.ui.Message
+import io.github.ndev.flockeyes.ui.OutlinedButton
 import io.github.ndev.flockeyes.ui.RoundButton
+import io.github.ndev.flockeyes.ui.StatusBarShade
+import io.github.ndev.flockeyes.ui.TNUM
 import io.github.ndev.flockeyes.ui.cows
 import io.github.ndev.flockeyes.video.VideoCountScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private val TNUM = TextStyle(fontFeatureSettings = "tnum")
 
 /** The Field tab: a live count (once the camera is allowed), or counting the cows in a video. */
 @Composable
@@ -177,9 +177,14 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
     }
     val herdSize = remember(data, ui.fresh) { app.herd.size }
 
+    // The tag with the count hangs over the edge of the picture; on a small phone it's a smaller one.
+    val tall = config.screenHeightDp >= 700
+    val tagHeight = if (landscape) 130.dp else if (tall) 168.dp else 128.dp
+    val lift = if (landscape) 0.dp else if (tall) 46.dp else 34.dp
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val stage: @Composable (Modifier) -> Unit = { m ->
-            Box(m.background(Color.Black)) {
+            Box(m.background(if (busy) C.bg else Color.Black)) {
                 if (busy) {
                     Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("The camera is counting at the gate", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -244,52 +249,50 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
                 }
                 val steps = zoomSteps(zoomInfo)
                 if (!busy && steps.isNotEmpty()) {
-                    ZoomChips(steps, zoom, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) { zoom = it }
+                    ZoomChips(steps, zoom, Modifier.align(Alignment.BottomCenter).padding(bottom = lift + 10.dp)) { zoom = it }
                 }
                 notice?.let {
-                    Text(it, color = C.amber, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 46.dp))
+                    Notice(it, Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = lift + 62.dp))
                 }
             }
         }
         // The counts scroll; the buttons under them are always in view.
         val panel: @Composable (Modifier) -> Unit = { m ->
-            Column(m.background(C.bg).padding(horizontal = 14.dp, vertical = 12.dp)) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(if (ui.running) "${ui.count}" else "–", color = C.accent, fontSize = 54.sp, fontWeight = FontWeight.Bold, style = TNUM, modifier = Modifier.padding(end = 10.dp))
-                        Column(Modifier.weight(1f).padding(bottom = 9.dp)) {
-                            Text(
-                                if (ui.running) (if (ui.count == 1) "cow counted" else "cows counted") else "Not counting",
-                                color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                if (ui.running) clock(now - ui.started) else if (herdSize == 0) "No cows learnt yet" else "${cows(herdSize)} in the herd",
-                                color = C.muted, fontSize = 12.5.sp, style = TNUM,
-                            )
-                        }
+            Column(m.background(C.bg).padding(start = 16.dp, end = 16.dp, top = if (landscape) 12.dp else 0.dp, bottom = 14.dp)) {
+                Row(Modifier.fillMaxWidth().height(tagHeight - lift), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    EarTag(if (ui.running) "${ui.count}" else "–", tagHeight * 0.86f, tagHeight, Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true))
+                    Column(Modifier.weight(1f).padding(top = if (landscape) 0.dp else 10.dp)) {
+                        Text(if (ui.running) (if (ui.count == 1) "cow counted" else "cows counted") else "Not counting", color = C.text, style = HEAD, fontSize = 28.sp, lineHeight = 30.sp, maxLines = 1)
+                        Text(
+                            (if (ui.running) clock(now - ui.started) else if (herdSize == 0) "No cows learnt yet" else "${cows(herdSize)} in the herd") + "\n${ui.inView} in view now",
+                            color = C.muted, fontSize = 15.sp, style = TNUM, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp),
+                        )
                         ui.last?.takeIf { ui.running }?.let { last ->
-                            Pill(if (last.fresh) "New: ${last.label}" else last.label, color = if (last.fresh) C.amber else C.text, modifier = Modifier.padding(bottom = 10.dp))
+                            Text((if (last.fresh) "New: " else "") + last.label, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(top = 1.dp))
                         }
                     }
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Mini("${ui.inView}", "in view", Modifier.weight(1f).fillMaxHeight())
-                        Mini(if (ui.running) "${ui.named}" else "–", "known by markings", Modifier.weight(1f).fillMaxHeight())
-                        Mini(if (ui.running) "${ui.fresh}" else "–", "new", Modifier.weight(1f).fillMaxHeight())
-                        Mini(if (ui.running && herdSize > 0) "${missing.size}" else "–", "not seen yet", Modifier.weight(1f).fillMaxHeight())
+                }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    if (ui.running) {
+                        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Stat("${ui.named}", "known by markings", tall, Modifier.weight(1f))
+                            Stat("${ui.fresh}", "new", tall, Modifier.weight(1f))
+                            Stat(if (herdSize > 0) "${missing.size}" else "–", "not seen yet", tall, Modifier.weight(1f))
+                        }
                     }
                     if (ui.running && ui.count > ui.named + ui.unknown) {
                         Text(
                             (if (ui.named > 0) "${ui.named} known by their markings; the others are" else "They are") +
                                 " counted by where they stand: too far off, hidden or too close together to tell apart. " +
                                 "Stay in one spot and pan slowly, so each is counted once. The most in view at once was ${ui.peak}.",
-                            color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp),
+                            color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 8.dp),
                         )
                     }
                     if (ui.running && ui.unknown > 0) {
-                        Text("${ui.unknown} not recognised (learning is off).", color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp))
+                        Text("${ui.unknown} not recognised (learning is off).", color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 6.dp))
                     }
                     if (ui.running && missing.isNotEmpty() && missing.size <= 40 && ui.named > 0) {
-                        Text("Not seen yet", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                        Text("Not seen yet", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (name in missing) Chip(name)
                         }
@@ -299,7 +302,7 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (ui.running) {
-                        OutlinedButton(onClick = { discard = true }, enabled = !stopping, modifier = Modifier.weight(1f)) { Text("Discard") }
+                        OutlinedButton(onClick = { discard = true }, enabled = !stopping, modifier = Modifier.weight(1f).height(56.dp)) { Text("Discard", maxLines = 1) }
                         Button(
                             onClick = {
                                 stopping = true
@@ -313,16 +316,16 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
                                 }
                             },
                             enabled = !stopping,
-                            modifier = Modifier.weight(1.6f),
+                            modifier = Modifier.weight(1.8f).height(56.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = C.accent, contentColor = C.onAccent),
-                        ) { Text(if (stopping) "Saving…" else "Finish and save", fontWeight = FontWeight.Bold) }
+                        ) { Text(if (stopping) "Saving…" else "Finish and save", fontSize = 18.sp, maxLines = 1) }
                     } else {
                         Button(
                             onClick = { scope.launch(Dispatchers.Default) { app.field.start() } },
                             enabled = ui.ready && !busy,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(56.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = C.accent, contentColor = C.onAccent),
-                        ) { Text("Start counting", fontWeight = FontWeight.Bold) }
+                        ) { Text("Start counting", fontSize = 18.sp) }
                     }
                 }
             }
@@ -331,17 +334,18 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
         if (landscape) {
             Row(Modifier.fillMaxSize()) {
                 stage(Modifier.weight(1f).fillMaxHeight())
-                panel(Modifier.width(320.dp).fillMaxHeight())
+                panel(Modifier.width(320.dp).fillMaxHeight().background(C.bg).statusBarsPadding())
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 stage(Modifier.weight(1f).fillMaxWidth())
-                panel(Modifier.fillMaxWidth().heightIn(max = (config.screenHeightDp * 0.46f).dp.coerceAtMost(400.dp)))
+                panel(Modifier.fillMaxWidth().heightIn(max = (config.screenHeightDp * 0.5f).dp.coerceAtMost(440.dp)))
             }
         }
+        StatusBarShade()
 
         SnackbarHost(snack, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 48.dp)) { d ->
-            Snackbar(d, containerColor = C.surface2, contentColor = C.text, actionColor = C.accent)
+            Message(d)
         }
     }
 
@@ -371,24 +375,29 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
     }
 }
 
+/** One figure of a count, under a rule. */
 @Composable
-private fun Mini(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(C.surface).border(1.dp, C.line, RoundedCornerShape(12.dp)).padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(value, color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = TNUM)
-        Text(label, color = C.muted, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 4.dp))
+private fun Stat(value: String, label: String, tall: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        HorizontalDivider(thickness = 3.dp, color = C.text)
+        Text(value, color = C.text, style = HEAD, fontSize = if (tall) 46.sp else 36.sp, lineHeight = if (tall) 50.sp else 38.sp)
+        Text(label, color = C.muted, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
+/** A short word from the app over the camera picture. */
 @Composable
-internal fun Chip(text: String, color: Color = C.amber, onClick: (() -> Unit)? = null) {
+internal fun Notice(text: String, modifier: Modifier = Modifier) {
+    Text(text, color = C.tag, fontSize = 14.sp, modifier = modifier.clip(RoundedCornerShape(8.dp)).background(C.text).padding(horizontal = 10.dp, vertical = 6.dp))
+}
+
+@Composable
+internal fun Chip(text: String, color: Color = C.text, onClick: (() -> Unit)? = null) {
     Box(
-        Modifier.clip(RoundedCornerShape(50)).background(C.surface2).border(1.dp, C.line2, RoundedCornerShape(50))
+        Modifier.clip(RoundedCornerShape(50)).background(C.surface).border(1.5.dp, C.line2, RoundedCornerShape(50))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) { Text(text, color = color, fontSize = 12.5.sp, maxLines = 1) }
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+    ) { Text(text, color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 /** Shown once: how the app tells cows apart, and what that means for using it. */
@@ -397,7 +406,7 @@ private fun Intro(onDismiss: () -> Unit) {
     Column(
         Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.surface).border(1.dp, C.line, RoundedCornerShape(14.dp)).padding(12.dp),
     ) {
-        Text("How it counts and tells cows apart", color = C.text, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+        Text("How it counts and tells cows apart", color = C.text, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
         Text(
             "Start a count, stand in one spot and pan slowly across the field. Each cow is counted once, by where it stands, however often " +
                 "the phone passes over it; cows it has told apart by their markings are counted once wherever they wander. For a herd on the " +
@@ -405,7 +414,7 @@ private fun Intro(onDismiss: () -> Unit) {
                 "It tells cows apart by the markings on their sides, so it only learns a cow that is big enough in the picture (zoom in), side-on " +
                 "and standing clear of the others. A cow’s two sides are marked differently: it knows both once it has watched the cow turn " +
                 "round; if one is learnt twice, merge the two in the Herd tab.",
-            color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp),
+            color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 4.dp),
         )
         TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Got it", color = C.accent) }
     }

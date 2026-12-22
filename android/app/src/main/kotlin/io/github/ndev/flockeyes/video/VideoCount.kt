@@ -20,12 +20,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,7 +61,10 @@ import io.github.ndev.flockeyes.debug.DebugLog
 import io.github.ndev.flockeyes.scan.CowOverlay
 import io.github.ndev.flockeyes.scan.clock
 import io.github.ndev.flockeyes.scan.fieldColors
+import io.github.ndev.flockeyes.ui.Button
 import io.github.ndev.flockeyes.ui.C
+import io.github.ndev.flockeyes.ui.HEAD
+import io.github.ndev.flockeyes.ui.OutlinedButton
 import io.github.ndev.flockeyes.ui.cows
 import io.github.ndev.flockeyes.ui.whenLabel
 import kotlinx.coroutines.Dispatchers
@@ -224,7 +225,7 @@ fun VideoCountScreen(uri: Uri, onClose: () -> Unit) {
                 job?.cancelled = true
                 onClose()
             }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = C.text) }
-            Text("Count the cows in a video", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Count the cows in a video", color = C.text, style = HEAD, fontSize = 28.sp)
         }
         val l = loaded
         if (failure != null) {
@@ -242,15 +243,15 @@ fun VideoCountScreen(uri: Uri, onClose: () -> Unit) {
                 }
                 Text(
                     "${clock(l.info.durationMs)} · ${l.info.width}×${l.info.height}" + (l.info.recorded?.let { " · recorded ${whenLabel(it).lowercase()}" } ?: ""),
-                    color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp),
+                    color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 8.dp),
                 )
                 Spacer(Modifier.height(12.dp))
                 when {
                     done != null -> {
-                        Text("Done: ${cows(progress?.count ?: 0)} counted", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Done: ${cows(progress?.count ?: 0)} counted", color = C.text, style = HEAD, fontSize = 30.sp)
                         Text(
                             "${progress?.named ?: 0} known by their markings, ${progress?.fresh ?: 0} learnt as new; the most in view at once was ${progress?.peak ?: 0}.",
-                            color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+                            color = C.muted, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp),
                         )
                         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
@@ -267,10 +268,10 @@ fun VideoCountScreen(uri: Uri, onClose: () -> Unit) {
                     running -> {
                         val frac = if (progress != null && progress.duration > 0) (progress.t / progress.duration).toFloat().coerceIn(0f, 1f) else 0f
                         LinearProgressIndicator(progress = { frac }, color = C.accent, trackColor = C.surface2, modifier = Modifier.fillMaxWidth())
-                        Text("Counting… keep this screen open", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                        Text("Counting… keep this screen open", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
                         Text(
                             if (progress == null) "Starting…" else "${cows(progress.count)} so far (${progress.fresh} new) · ${clock(progress.t.toLong())} of ${clock(progress.duration.toLong())} · %.1f× speed".format(progress.speed),
-                            color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp),
+                            color = C.muted, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp),
                         )
                         OutlinedButton(
                             onClick = {
@@ -284,7 +285,7 @@ fun VideoCountScreen(uri: Uri, onClose: () -> Unit) {
                         Text(
                             "The whole video is gone through, a few frames a second, with the same cow finder and recognition as the camera. " +
                                 (if (app.prefs.learn) "Cows it doesn’t know are learnt." else "Learning is off: cows it doesn’t know are counted as not recognised."),
-                            color = C.muted, fontSize = 13.sp,
+                            color = C.muted, fontSize = 15.sp,
                         )
                         OutlinedTextField(
                             name, { name = it.take(60) }, singleLine = true, label = { Text("Which field? (optional)") },

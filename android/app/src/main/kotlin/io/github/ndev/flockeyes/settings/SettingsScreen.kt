@@ -19,12 +19,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -42,13 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.ndev.flockeyes.App
 import io.github.ndev.flockeyes.BuildConfig
 import io.github.ndev.flockeyes.ai.Model
@@ -62,20 +59,22 @@ import io.github.ndev.flockeyes.debug.DebugScreen
 import io.github.ndev.flockeyes.debug.copy
 import io.github.ndev.flockeyes.debug.diagnostics
 import io.github.ndev.flockeyes.service.BackgroundService
+import io.github.ndev.flockeyes.ui.Button
 import io.github.ndev.flockeyes.ui.C
 import io.github.ndev.flockeyes.ui.Card
 import io.github.ndev.flockeyes.ui.Confirm
+import io.github.ndev.flockeyes.ui.HEAD
+import io.github.ndev.flockeyes.ui.OutlinedButton
 import io.github.ndev.flockeyes.ui.SectionTitle
 import io.github.ndev.flockeyes.ui.Segmented
 import io.github.ndev.flockeyes.ui.SettingRow
 import io.github.ndev.flockeyes.ui.SwitchRow
+import io.github.ndev.flockeyes.ui.TNUM
 import io.github.ndev.flockeyes.ui.cows
 import io.github.ndev.flockeyes.ui.dayLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private val TNUM = TextStyle(fontFeatureSettings = "tnum")
 
 private val STRICT_TEXT = mapOf(
     "loose" to "Readier to say it’s a cow it knows: fewer cows learnt twice, more mix-ups between cows that look alike.",
@@ -135,14 +134,14 @@ fun SettingsScreen() {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Text("Settings", color = C.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+        Text("Settings", color = C.text, style = HEAD, fontSize = 44.sp, lineHeight = 46.sp, modifier = Modifier.padding(top = 12.dp))
 
         update?.let { u ->
             Card(Modifier.padding(top = 12.dp)) {
-                Text("Flock Eyes ${u.version} is out", color = C.sky, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Flock Eyes ${u.version} is out", color = C.sky, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "You have ${BuildConfig.VERSION_NAME}. Download it, then open the file to install it over this one: the herd, counts and settings stay.",
-                    color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                    color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { open(context, u.apk) }, colors = ButtonDefaults.buttonColors(containerColor = C.sky, contentColor = C.bg)) {
@@ -170,7 +169,7 @@ fun SettingsScreen() {
                 "It goes by the markings on a cow’s side, so it needs the cow side-on, big enough in the picture and standing clear of the others. " +
                     "A cow’s two sides are marked differently: one learnt from the left looks new from the right until the app has watched it turn round, " +
                     "or the two are merged in the Herd tab. Cows with plain coats can’t be told apart this way.",
-                color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+                color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
             )
         }
 
@@ -183,7 +182,7 @@ fun SettingsScreen() {
                     p.finderModel = it
                 }
                 if (p.finderModel == "auto" && p.lightForNow) {
-                    Text("Using Light: Standard was too slow on this phone. It’s tried again after a week, or if you tap Auto.", color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text("Using Light: Standard was too slow on this phone. It’s tried again after a week, or if you tap Auto.", color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
             SettingRow("Sensitivity", "Higher picks up smaller and further cows, with more false alarms.") {
@@ -239,13 +238,13 @@ fun SettingsScreen() {
             Text(
                 "The camera picture is analysed on this phone and thrown away. Flock Eyes keeps only the herd (${cows(herdSize)} now, each with a few small pictures of its side) " +
                     "and your counts, with where each was made if you turn that on. No video. Nothing leaves the phone unless you share it or back it up (the only thing Flock Eyes asks the internet is whether there’s an update, if you allow it below).",
-                color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+                color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
             )
         }
 
         SectionTitle("BACKUP")
         Card {
-            Text("One file with the herd (and its pictures), your counts and settings. For a new phone, or to keep a copy.", color = C.muted, fontSize = 12.5.sp)
+            Text("One file with the herd (and its pictures), your counts and settings. For a new phone, or to keep a copy.", color = C.muted, fontSize = 14.5.sp)
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { backupTo.launch(Backup.fileName()) }, enabled = working == null, modifier = Modifier.weight(1f)) { Text("Back up") }
                 OutlinedButton(
@@ -260,7 +259,7 @@ fun SettingsScreen() {
                     modifier = Modifier.weight(1f),
                 ) { Text("Restore") }
             }
-            working?.let { Text(it, color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp)) }
+            working?.let { Text(it, color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 6.dp)) }
         }
 
         SectionTitle("DEVELOPER")
@@ -281,11 +280,11 @@ fun SettingsScreen() {
                 val e = app.engine
                 val bar = e.bars()
                 val now = bar.margin
-                Text("“Same cow” gap: %.2f".format(now), color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, style = TNUM)
+                Text("“Same cow” gap: %.2f".format(now), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, style = TNUM)
                 Text(
                     "A cow is named when it looks at least %.2f like a cow of the herd and this much more like it than like the next. The model’s measured gap is %.2f. A cow less than %.2f like every cow is new."
                         .format(bar.match, e.reid.margin, bar.fresh),
-                    color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp),
+                    color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 2.dp),
                 )
                 Slider(
                     value = now.toFloat(), onValueChange = { p.gapOverride = Math.round(it * 100) / 100.0 }, valueRange = 0.02f..0.4f,
@@ -300,17 +299,17 @@ fun SettingsScreen() {
 
         SectionTitle("ABOUT")
         Card {
-            Text("Flock Eyes ${BuildConfig.VERSION_NAME}", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Flock Eyes ${BuildConfig.VERSION_NAME}", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 "Build ${BuildConfig.VERSION_CODE}. Counts dairy cows and recognises each one again, on this phone, with ONNX Runtime.",
-                color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp),
+                color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 2.dp),
             )
             Spacer(Modifier.height(8.dp))
             val reid = app.engine.reid
             Text(
                 "Cow finder: YOLOX (Megvii, Apache 2.0). Recognition: ${reid.name} (WildlifeDatasets, ${reid.licence.ifBlank { "CC BY-NC 4.0" }}), " +
-                    "which means this app is for your own use and can’t be sold. Runtime: ONNX Runtime (MIT). ${reid.notes}",
-                color = C.muted, fontSize = 12.5.sp,
+                    "which means this app is for your own use and can’t be sold. Runtime: ONNX Runtime (MIT). Lettering: Barlow (SIL Open Font License). ${reid.notes}",
+                color = C.muted, fontSize = 14.5.sp,
             )
             SwitchRow(
                 "Check for updates",
@@ -432,7 +431,7 @@ private fun PlaceSetting(onForget: () -> Unit) {
         checked = p.savePlace && allowed,
     ) { on -> if (!on || allowed) p.savePlace = on else runCatching { ask.launch(Whereabouts.PERMISSIONS) } }
     if (p.savePlace && allowed && !switchedOn) {
-        Text("Location is switched off on this phone, so counts are saved without a place.", color = C.red, fontSize = 12.5.sp)
+        Text("Location is switched off on this phone, so counts are saved without a place.", color = C.red, fontSize = 14.5.sp)
     }
     if (kept) TextButton(onClick = onForget) { Text("Forget where counts were made", color = C.red) }
 }
@@ -472,23 +471,23 @@ private fun EngineSettings() {
                 p.tryStandardAgain()
             }
         }
-        Text("Running now", color = C.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        Text("Running now", color = C.text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
         for (m in Model.entries) {
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                Text(m.label, color = C.muted, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
-                Text(engine.configFor(m).label, color = C.text, fontSize = 12.5.sp)
+                Text(m.label, color = C.muted, fontSize = 14.5.sp, modifier = Modifier.weight(1f))
+                Text(engine.configFor(m).label, color = C.text, fontSize = 14.5.sp)
             }
         }
         HorizontalDivider(color = C.line, modifier = Modifier.padding(vertical = 12.dp))
-        Text("Speed test", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text("Speed test", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Text(
             "Tries every setup on a sample photo, checks the answers are still right, and times it. Takes a minute or two; keep the app open.",
-            color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+            color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
         )
         val test = running
         if (test != null) {
             LinearProgressIndicator(color = C.accent, trackColor = C.surface2, modifier = Modifier.fillMaxWidth())
-            Text(progress, color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Text(progress, color = C.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
             TextButton(onClick = { test.cancelled = true }) { Text("Stop", color = C.red) }
         } else {
             Button(
@@ -512,7 +511,7 @@ private fun EngineSettings() {
         }
         results?.let { r ->
             if (r.isEmpty()) {
-                Text(progress.ifEmpty { "Stopped." }, color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp))
+                Text(progress.ifEmpty { "Stopped." }, color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 8.dp))
             } else {
                 SpeedResults(r)
                 Button(
@@ -532,11 +531,11 @@ private fun EngineSettings() {
 private fun SpeedResults(results: List<SpeedResult>) {
     for ((m, rows) in results.groupBy { it.model }) {
         val best = rows.filter { it.ok && it.ms != null }.minByOrNull { it.ms!! }
-        Text(m.label, color = C.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+        Text(m.label, color = C.text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
         for (r in rows) {
             val isBest = r === best
             Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(r.cfg.label, color = if (isBest) C.accent else C.muted, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+                Text(r.cfg.label, color = if (isBest) C.accent else C.muted, fontSize = 14.5.sp, modifier = Modifier.weight(1f))
                 Text(
                     when {
                         r.ms == null -> r.note ?: "failed"
@@ -544,7 +543,7 @@ private fun SpeedResults(results: List<SpeedResult>) {
                         else -> "%.0f ms".format(r.ms)
                     },
                     color = if (isBest) C.accent else if (r.ok) C.text else C.amber,
-                    fontSize = 12.5.sp, style = TNUM, textAlign = TextAlign.End,
+                    fontSize = 14.5.sp, style = TNUM, textAlign = TextAlign.End,
                     fontWeight = if (isBest) FontWeight.Bold else FontWeight.Normal,
                 )
             }
@@ -557,8 +556,8 @@ private fun SpeedResults(results: List<SpeedResult>) {
 private fun NavRow(title: String, sub: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(sub, color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(title, color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(sub, color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 2.dp))
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = C.muted)
     }

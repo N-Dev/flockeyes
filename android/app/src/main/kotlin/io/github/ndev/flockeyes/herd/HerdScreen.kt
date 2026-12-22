@@ -30,14 +30,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,6 +60,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ndev.flockeyes.App
@@ -70,19 +71,27 @@ import io.github.ndev.flockeyes.core.report.Csv
 import io.github.ndev.flockeyes.data.Share
 import io.github.ndev.flockeyes.data.ViewRow
 import io.github.ndev.flockeyes.scan.fieldColors
+import io.github.ndev.flockeyes.ui.Button
 import io.github.ndev.flockeyes.ui.C
 import io.github.ndev.flockeyes.ui.Card
 import io.github.ndev.flockeyes.ui.Confirm
+import io.github.ndev.flockeyes.ui.EarTag
+import io.github.ndev.flockeyes.ui.HEAD
+import io.github.ndev.flockeyes.ui.OutlinedButton
 import io.github.ndev.flockeyes.ui.SectionTitle
 import io.github.ndev.flockeyes.ui.Segmented
+import io.github.ndev.flockeyes.ui.agoLabel
 import io.github.ndev.flockeyes.ui.cows
 import io.github.ndev.flockeyes.ui.dayLabel
+import io.github.ndev.flockeyes.ui.tagText
 import io.github.ndev.flockeyes.ui.whenLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+
+private const val DAY_MS = 86_400_000L
 
 /** A cow in the list. */
 private class Item(val id: Int, val label: String, val name: String, val tag: String, val lastSeen: Long, val seen: Int, val views: Int)
@@ -185,11 +194,14 @@ fun HerdScreen() {
         }
     }
 
+    // A cow last seen days before the newest sighting of any has been missed since: that's in red.
+    val newest = remember(list) { list.maxOfOrNull { if (it.seen > 0) it.lastSeen else 0L } ?: 0L }
+
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Herd", color = C.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(if (list.isEmpty()) "No cows learnt yet" else "${cows(list.size)} known", color = C.muted, fontSize = 13.sp)
+                Text("The herd", color = C.text, style = HEAD, fontSize = 44.sp, lineHeight = 46.sp)
+                Text(if (list.isEmpty()) "No cows learnt yet" else "${cows(list.size)} known", color = C.muted, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = C.text) }
@@ -208,13 +220,13 @@ fun HerdScreen() {
         }
         if (list.isEmpty()) {
             Card(Modifier.padding(top = 16.dp)) {
-                Text("Cows appear here as they’re learnt", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Cows appear here as they’re learnt", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "Start a count in the Field or Gate tab. Each cow the app gets a good look at (side-on, standing clear of the others) is learnt: " +
                         "a few small pictures of its markings are kept, and it’s called Cow 1, Cow 2 and so on until you give it a name or its tag number.\n\n" +
                         "A cow’s two sides are marked differently, so one learnt from the left can be learnt again from the right. " +
                         "When that happens, open either one here and merge them.",
-                    color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+                    color = C.muted, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }
@@ -225,8 +237,8 @@ fun HerdScreen() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (doubles == 1) "1 pair looks like the same cow" else "$doubles pairs look like the same cow", color = C.amber, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Check them and merge the ones that are.", color = C.muted, fontSize = 12.5.sp)
+                    Text(if (doubles == 1) "1 pair looks like the same cow" else "$doubles pairs look like the same cow", color = C.amber, fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Check them and merge the ones that are.", color = C.muted, fontSize = 14.5.sp)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = C.muted)
             }
@@ -234,27 +246,29 @@ fun HerdScreen() {
         if (list.isNotEmpty()) {
             OutlinedTextField(
                 value = query, onValueChange = { query = it.take(40) }, singleLine = true,
-                placeholder = { Text("Search by name, tag or number") },
+                placeholder = { Text("Name, tag or number") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = C.text) }, shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp), colors = fieldColors(),
             )
-            Segmented(listOf("number" to "By number", "seen" to "Last seen", "name" to "By name"), sort, Modifier.padding(top = 10.dp)) { sort = it }
+            Segmented(listOf("number" to "Number", "seen" to "Last seen", "name" to "Name"), sort, Modifier.padding(top = 10.dp)) { sort = it }
         }
         LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             items(shown, key = { it.id }) { c ->
-                Row(
-                    Modifier.fillMaxWidth().testTag("cow-${c.id}").clickable { page = "cow:${c.id}" }.padding(vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CowPicture(c.id, Modifier.size(width = 76.dp, height = 56.dp))
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(c.label, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(
-                            (if (c.tag.isNotBlank() && c.name != "Cow ${c.id}") "${c.name} · " else "") +
-                                "last seen ${if (c.seen == 0) "never" else dayLabel(c.lastSeen).lowercase()} · ${c.seen} count${if (c.seen == 1) "" else "s"} · ${c.views} look${if (c.views == 1) "" else "s"}",
-                            color = C.muted, fontSize = 12.5.sp, maxLines = 1,
-                        )
+                Column(Modifier.testTag("cow-${c.id}").clickable { page = "cow:${c.id}" }) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        EarTag(tagText(c.id, c.tag), 58.dp, 64.dp)
+                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                            // Its number is on the tag: the name goes beside it.
+                            Text(c.name, color = C.text, style = HEAD, fontSize = 26.sp, lineHeight = 30.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                (if (c.seen == 0) "Not in a count yet" else agoLabel(c.lastSeen)) + (if (c.tag.trim().length > 5) " · ${c.tag.trim()}" else ""),
+                                color = if (c.seen > 0 && newest - c.lastSeen > 2 * DAY_MS) C.red else C.muted,
+                                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        CowPicture(c.id, Modifier.size(width = 88.dp, height = 64.dp))
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = C.muted)
+                    HorizontalDivider(thickness = 1.5.dp, color = C.line)
                 }
             }
         }
@@ -310,7 +324,7 @@ private fun CowScreen(id: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = C.text) }
-            Text(item.label, color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(item.label, color = C.text, style = HEAD, fontSize = 28.sp, modifier = Modifier.weight(1f), maxLines = 1)
             if (changed) {
                 TextButton(onClick = {
                     synchronized(app.herd) { app.herd[id]?.let { app.herd.rename(it, name, tag, note) } }
@@ -321,7 +335,7 @@ private fun CowScreen(id: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
             CowPicture(id, Modifier.fillMaxWidth().aspectRatio(1.6f))
             Text(
                 "Cow number $id · learnt ${dayLabel(created).lowercase()} · last seen ${if (item.seen == 0) "never" else whenLabel(item.lastSeen).lowercase()} · in ${item.seen} count${if (item.seen == 1) "" else "s"}",
-                color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp),
+                color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 8.dp),
             )
             SectionTitle("NAME AND TAG")
             Card {
@@ -330,14 +344,14 @@ private fun CowScreen(id: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
                 OutlinedTextField(tag, { tag = it.take(24) }, singleLine = true, label = { Text("Tag or freeze-brand number") }, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(note, { note = it.take(200) }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
-                Text("With a tag number, the cow is shown by it. Tap Save at the top after changing these.", color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                Text("With a tag number, the cow is shown by it. Tap Save at the top after changing these.", color = C.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
             }
 
             SectionTitle("LOOKS KEPT (${views.size})")
             Card {
                 Text(
                     "The pictures it’s recognised from, up to ${app.herd.maxViews}. If one is of another cow, tap it and remove it.",
-                    color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(bottom = 8.dp),
+                    color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(bottom = 8.dp),
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(views, key = { it.id }) { v ->
@@ -348,15 +362,15 @@ private fun CowScreen(id: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
 
             SectionTitle("MOST LIKE IT IN THE HERD")
             Card {
-                if (alike.isEmpty()) Text("No other cows yet.", color = C.muted, fontSize = 13.sp)
+                if (alike.isEmpty()) Text("No other cows yet.", color = C.muted, fontSize = 15.sp)
                 for (a in alike) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         CowPicture(a.b, Modifier.size(width = 64.dp, height = 46.dp).clickable { onOpen(a.b) })
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(a.labelB, color = C.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(a.labelB, color = C.text, fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(
                                 (if (a.score >= match) "Looks like the same cow" else "Looks different") + (if (debug) " · %.2f".format(a.score) else ""),
-                                color = if (a.score >= match) C.amber else C.muted, fontSize = 12.5.sp,
+                                color = if (a.score >= match) C.amber else C.muted, fontSize = 14.5.sp,
                             )
                         }
                         TextButton(onClick = { mergeWith = a.b }) { Text("Merge", color = C.accent) }
@@ -364,7 +378,7 @@ private fun CowScreen(id: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
                 }
                 Text(
                     "Merge when two entries are one cow (learnt from each side, say). Its looks and counts are combined under this entry.",
-                    color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
+                    color = C.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp),
                 )
             }
 
@@ -373,8 +387,8 @@ private fun CowScreen(id: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
                 Card {
                     for ((what, t) in counts) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            Text(what, color = C.text, fontSize = 13.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                            Text(whenLabel(t), color = C.muted, fontSize = 12.5.sp)
+                            Text(what, color = C.text, fontSize = 15.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                            Text(whenLabel(t), color = C.muted, fontSize = 14.5.sp)
                         }
                     }
                 }
@@ -394,7 +408,7 @@ private fun CowScreen(id: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
             text = {
                 Column {
                     ViewPicture(v, Modifier.fillMaxWidth().aspectRatio((1 / v.aspect.coerceIn(0.4, 2.0)).toFloat()))
-                    Text("Kept ${whenLabel(v.added).lowercase()}" + (if (debug) " · quality %.2f".format(v.quality) else ""), color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp))
+                    Text("Kept ${whenLabel(v.added).lowercase()}" + (if (debug) " · quality %.2f".format(v.quality) else ""), color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 8.dp))
                 }
             },
             confirmButton = {
@@ -463,13 +477,13 @@ private fun DoublesScreen(onClose: () -> Unit, onOpen: (Int) -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = C.text) }
-            Text("The same cow twice?", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("The same cow twice?", color = C.text, style = HEAD, fontSize = 28.sp)
         }
         val list = pairs?.filter { "${it.a}-${it.b}" !in different }
         Text(
             "These pairs look alike enough to be one cow that was learnt twice. Merging keeps the first one’s name. " +
                 "Two entries for one cow from opposite sides won’t show here (its sides look different): merge those from the cow’s own page.",
-            color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
         if (list == null) {
             Text("Checking…", color = C.muted, modifier = Modifier.padding(16.dp))
@@ -483,12 +497,12 @@ private fun DoublesScreen(onClose: () -> Unit, onOpen: (Int) -> Unit) {
                             for ((cid, label) in listOf(d.a to d.labelA, d.b to d.labelB)) {
                                 Column(Modifier.weight(1f).clickable { onOpen(cid) }) {
                                     CowPicture(cid, Modifier.fillMaxWidth().aspectRatio(1.5f))
-                                    Text(label, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                                    Text(label, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
                                 }
                             }
                         }
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (debug) "%.2f alike".format(d.score) else "", color = C.muted, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+                            Text(if (debug) "%.2f alike".format(d.score) else "", color = C.muted, fontSize = 14.5.sp, modifier = Modifier.weight(1f))
                             TextButton(onClick = { different = different + "${d.a}-${d.b}" }) { Text("Different cows", color = C.text) }
                             Button(onClick = { merge = d }, colors = ButtonDefaults.buttonColors(containerColor = C.accent, contentColor = C.onAccent)) { Text("Same cow: merge") }
                         }
