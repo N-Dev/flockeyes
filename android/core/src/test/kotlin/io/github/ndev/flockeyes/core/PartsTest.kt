@@ -3,6 +3,8 @@ package io.github.ndev.flockeyes.core
 import io.github.ndev.flockeyes.core.count.PanEstimator
 import io.github.ndev.flockeyes.core.detect.CowDetector
 import io.github.ndev.flockeyes.core.detect.Det
+import io.github.ndev.flockeyes.core.net.Net
+import io.github.ndev.flockeyes.core.net.Tensor
 import io.github.ndev.flockeyes.core.report.CountInfo
 import io.github.ndev.flockeyes.core.report.CowInfo
 import io.github.ndev.flockeyes.core.report.Csv
@@ -87,6 +89,38 @@ class PartsTest {
         assertEquals(1, CowDetector.nms(listOf(pair, one), apart = false).size)
         // And a piece cut off at the join goes even analysed whole.
         assertEquals(1, CowDetector.nms(listOf(pair, det(0.53, 0.41, 0.605, 0.75, 0.9, cut = true))).size)
+    }
+
+    @Test
+    fun onlyAFieldCountKeepsABoxInsideAnother() {
+        // A finder that boxes a cow and, less surely, the back half of it.
+        val size = 416
+        val net = object : Net {
+            override val inputNames = listOf("in")
+            override val outputNames = listOf("out")
+            override fun close() {}
+            override fun run(inputs: Map<String, Tensor>): Map<String, Tensor> {
+                val rows = 52 * 52 + 26 * 26 + 13 * 13
+                val d = FloatArray(rows * 85)
+                fun put(row: Int, x: Int, y: Int, cx: Float, cy: Float, w: Float, h: Float, score: Float) {
+                    val b = row * 85
+                    d[b] = cx / 32 - x
+                    d[b + 1] = cy / 32 - y
+                    d[b + 2] = kotlin.math.ln(w / 32)
+                    d[b + 3] = kotlin.math.ln(h / 32)
+                    d[b + 4] = score
+                    d[b + 5 + CowDetector.COW] = 1f
+                }
+                val last = 52 * 52 + 26 * 26
+                put(last + 6 * 13 + 6, 6, 6, 208f, 208f, 160f, 80f, 0.75f)
+                put(last + 6 * 13 + 5, 5, 6, 164f, 208f, 72f, 80f, 0.43f)
+                return mapOf("out" to Tensor.floats(d, 1, rows.toLong(), 85))
+            }
+        }
+        val whole = listOf(doubleArrayOf(0.0, 0.0, 1.0, 1.0))
+        val frame = BlankFrame(size, size)
+        assertEquals(1, CowDetector().detect(frame, net, whole).dets.size, "a gate count takes one box for one cow")
+        assertEquals(2, CowDetector().detect(frame, net, whole, apart = true).dets.size, "a field count keeps both")
     }
 
     @Test

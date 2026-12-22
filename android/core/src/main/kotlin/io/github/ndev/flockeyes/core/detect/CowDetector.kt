@@ -156,9 +156,11 @@ class CowDetector(private val size: Int = 416) {
     /**
      * Cows in the frame scoring at least `conf`. `rois` are the areas to analyse (see [tiles]); boxes come
      * back as fractions of the whole frame. With `lookalikes`, something the model calls a horse or a sheep
-     * counts as a cow too (it's a field of cows).
+     * counts as a cow too (it's a field of cows). `apart` keeps cows standing side by side apart (see
+     * [nms]), in a picture analysed whole. It's for field counts only: now and then it leaves two boxes on
+     * one cow, and at a gate each of them is a crossing.
      */
-    fun detect(frame: Frame, net: Net, rois: List<DoubleArray>, conf: Double = 0.3, lookalikes: Boolean = true): DetFrame {
+    fun detect(frame: Frame, net: Net, rois: List<DoubleArray>, conf: Double = 0.3, lookalikes: Boolean = true, apart: Boolean = false): DetFrame {
         var prep = 0.0
         var infer = 0.0
         var post = 0.0
@@ -247,12 +249,10 @@ class CowDetector(private val size: Int = 416) {
         val t4 = System.nanoTime()
         // Whole boxes first (a piece of a cow that's whole in the other half goes), then the pieces left
         // over are put together, then once more.
-        // Cows side by side are kept apart only in a picture analysed whole (see nms).
-        val apart = rois.size == 1
-        var dets: List<Det> = nms(nmsWithin(found), apart = apart)
+        var dets: List<Det> = nms(nmsWithin(found), apart = apart && rois.size == 1)
         if (rois.size > 1) {
             val vertical = rois[0][3] < 0.99
-            dets = nms(stitch(dets, vertical), apart = apart)
+            dets = nms(stitch(dets, vertical), apart = false)
         }
         post += (System.nanoTime() - t4) / 1e6
         return DetFrame(dets, frame.width, frame.height, rois.size, prep, infer, post)

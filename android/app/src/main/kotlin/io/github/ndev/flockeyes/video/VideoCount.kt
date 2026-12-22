@@ -129,7 +129,7 @@ class VideoCountJob(private val app: App, private val uri: Uri, private val info
             if (cancelled) return@frames false
             val f = frame?.also { it.bitmap = bmp } ?: BitmapFrame(bmp).also { frame = it }
             val now = start + t.toLong()
-            val res = detector.detect(f, e.net(model), CowDetector.tiles(info.aspect, p.far), conf, p.lookalikes)
+            val res = detector.detect(f, e.net(model), CowDetector.tiles(info.aspect, p.far), conf, p.lookalikes, apart = true)
             val out = scan.frame(res.dets, f, t, now, budget = 6)
             sightings.addAll(out.saved)
             for (lk in out.looks) sightings.addAll(scan.look(lk, embedder.embed(e.net(Model.REID), lk.px), now).saved)
