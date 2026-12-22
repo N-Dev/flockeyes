@@ -64,8 +64,10 @@ class BackgroundService : LifecycleService() {
         val app = App.instance
         if (intent?.action == ACTION_STOP) {
             DebugLog.add("background", "Stopped from the notification")
-            app.gate.stop()
-            stopSelf()
+            lifecycleScope.launch {
+                app.gate.finish()
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
         try {

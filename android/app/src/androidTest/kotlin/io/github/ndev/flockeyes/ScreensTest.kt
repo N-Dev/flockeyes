@@ -9,6 +9,7 @@ import android.location.Criteria
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import io.github.ndev.flockeyes.core.count.Gate
@@ -504,11 +506,106 @@ class ScreensTest {
         assertEquals("B 1", back!!.label)
         assertEquals(1, back.views.size)
         assertEquals(1, app.db.sightings(count).size)
+        // One that turns out to be damaged: what's on the phone stays.
+        val broken = java.io.File(app.cacheDir, "broken.db").also { it.writeText("not a database at all") }
+        val failed = app.io.submit(Callable { runCatching { Backup.restore(app, Backup.Checked(broken, mapOf("g_name" to mapOf("t" to "s", "v" to "From the damaged one")), checked.summary)) } }).get()
+        assertTrue("it says so", failed.isFailure)
+        assertEquals("B 1", herd[cow.id]?.label)
+        assertEquals("the herd is still in the database", listOf("Backup cow"), app.db.cows().map { it.name })
+        assertEquals(1, app.db.views().size)
+        assertEquals(1, app.db.sightings(count).size)
+        assertEquals("Before the backup", p.gateName)
         // Anything else is refused.
         assertTrue(runCatching { Backup.check(app, java.io.ByteArrayInputStream("not a backup".toByteArray())) }.isFailure)
         compose.onNodeWithText("Back up").performScrollTo()
         settle()
         Shots.take("24-settings-backup")
+    }
+
+    /** Two entries for one cow, merged while one's page is open: the page takes up the name that was given to the other. */
+    @Test
+    fun mergingKeepsTheNameTheOtherCowHad() {
+        val herd = app.herd
+        val dim = app.engine.reid.dim
+        fun look(k: Int) = io.github.ndev.flockeyes.core.reid.normalize(FloatArray(dim) { ((it * k) % 11 - 5).toFloat() })
+        val (plain, daisy) = synchronized(herd) {
+            val a = herd.create(1_700_000_000_000)
+            val b = herd.create(1_700_000_000_000)
+            herd.addView(a, look(3), 0.9, 1_700_000_000_000, null, 0.6)
+            herd.addView(b, look(5), 0.9, 1_700_000_000_000, null, 0.6)
+            herd.rename(b, "Daisy", "", "Kicks")
+            a to b
+        }
+        compose.onNodeWithTag("tab-herd").performClick()
+        waitForText("2 cows known")
+        compose.onNodeWithTag("cow-${plain.id}").performClick()
+        waitForText("LOOKS KEPT", substring = true)
+        settle()
+        synchronized(herd) { herd.merge(herd[plain.id]!!, herd[daisy.id]!!) }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Kicks").fetchSemanticsNodes().isNotEmpty() }
+        settle()
+        compose.onNodeWithTag("cow-name").assertTextContains("Daisy")
+        assertTrue("nothing is waiting to be saved over it", compose.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty())
+        Shots.take("26-merged")
+        assertEquals("Daisy", herd[plain.id]!!.name)
+    }
+
+    /** When the AI can't run, the screen says so, and stops saying so once it can. */
+    @Test
+    fun theScreenSaysWhenNothingCanBeFound() {
+        compose.onNodeWithTag("tab-settings").performClick()
+        waitForText("RECOGNISING COWS")
+        settle(2000)
+        val sc = app.field
+        val bmp = Shots.frame(Shots.clip("heap").first())
+        sc.onFrame(bmp, 1000.0)
+        assertTrue(sc.ui.value.ready)
+        val e = IllegalStateException("a pretend failure")
+        repeat(2) { sc.failed(e, 1100.0) }
+        assertTrue("a hiccup is let pass", sc.ui.value.ready && !sc.ui.value.failed)
+        sc.failed(e, 1200.0)
+        assertTrue(sc.ui.value.failed && !sc.ui.value.ready)
+        assertTrue("it isn't tried again with every frame", !sc.wants(1300.0) && sc.wants(3300.0))
+        sc.onFrame(bmp, 3300.0)
+        assertTrue(sc.ui.value.ready && !sc.ui.value.failed)
+    }
+
+    /** A video shared to the app is opened once, and not while a count is running. */
+    @Test
+    fun aSharedVideoWaitsForACountAndIsOpenedOnce() {
+        waitForText("Start counting")
+        val file = java.io.File(app.cacheDir, "shared.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("clips/heap.mp4").use { src -> file.outputStream().use { src.copyTo(it) } }
+        val share = Intent(app, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, android.net.Uri.fromFile(file))
+        fun hand() = compose.activityRule.scenario.onActivity {
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, share)
+        }
+        try {
+            app.gate.start("Test")
+            hand()
+            assertNull("the count goes on", app.openVideo.value)
+            assertTrue(app.gate.counting.value)
+            app.gate.discard()
+            hand()
+            assertNotNull(app.openVideo.value)
+            waitForText("Count the cows")
+            app.openVideo.value = null
+            compose.waitForIdle()
+            // The app is opened by the share itself; later Android puts the screen back together (memory ran
+            // short, say) with the same intent.
+            ActivityScenario.launch<MainActivity>(share).use { shared ->
+                compose.waitUntil(20_000) { app.openVideo.value != null }
+                app.openVideo.value = null
+                compose.waitForIdle()
+                shared.recreate()
+                compose.waitForIdle()
+                assertNull("not opened again", app.openVideo.value)
+            }
+        } finally {
+            if (app.gate.counting.value) app.gate.discard()
+            app.openVideo.value = null
+            file.delete()
+        }
     }
 
     /** At first launch the speed test is offered once. */

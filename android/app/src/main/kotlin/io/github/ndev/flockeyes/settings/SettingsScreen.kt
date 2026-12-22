@@ -97,9 +97,9 @@ fun SettingsScreen() {
     val checking by app.updates.checking.collectAsState()
     val logVersion by DebugLog.version.collectAsState()
     val data by app.dataVersion.collectAsState()
-    val fieldUi by app.field.ui.collectAsState()
-    val gateUi by app.gate.ui.collectAsState()
-    val counting = fieldUi.running || gateUi.running
+    val fieldCounting by app.field.counting.collectAsState()
+    val gateCounting by app.gate.counting.collectAsState()
+    val counting = fieldCounting || gateCounting
 
     val backupTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -177,7 +177,14 @@ fun SettingsScreen() {
         SectionTitle("FINDING COWS")
         Card {
             SettingRow("Cow finder", "Standard is more accurate; Light is quicker on slower phones. Auto uses Standard and moves to Light if the phone can’t keep up.") {
-                Segmented(listOf("auto" to "Auto", "tiny" to "Standard", "nano" to "Light"), p.finderModel) { p.finderModel = it }
+                Segmented(listOf("auto" to "Auto", "tiny" to "Standard", "nano" to "Light"), p.finderModel) {
+                    // Auto, chosen again: the standard one gets another try.
+                    p.tryStandardAgain()
+                    p.finderModel = it
+                }
+                if (p.finderModel == "auto" && p.lightForNow) {
+                    Text("Using Light: Standard was too slow on this phone. It’s tried again after a week, or if you tap Auto.", color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp))
+                }
             }
             SettingRow("Sensitivity", "Higher picks up smaller and further cows, with more false alarms.") {
                 Segmented(listOf("low" to "Low", "medium" to "Medium", "high" to "High"), p.sensitivity) { p.sensitivity = it }
@@ -453,11 +460,17 @@ private fun EngineSettings() {
                 else -> "NNAPI: Android’s route to the phone’s AI chip or graphics. Fast on some phones, slow or unavailable on others."
             },
         ) {
-            Segmented(listOf("auto" to "Auto", "CPU" to "CPU", "XNNPACK" to "XNNPACK", "NNAPI" to "NNAPI"), p.accel) { p.accel = it }
+            Segmented(listOf("auto" to "Auto", "CPU" to "CPU", "XNNPACK" to "XNNPACK", "NNAPI" to "NNAPI"), p.accel) {
+                p.accel = it
+                p.tryStandardAgain()
+            }
         }
         val threadOptions = listOf(0, 2, 4, 6, 8).filter { it == 0 || it <= engine.cores }
         SettingRow("CPU threads", "This phone has ${engine.cores} cores. More threads are faster up to a point, then just warmer.") {
-            Segmented(threadOptions.map { it.toString() to if (it == 0) "Auto" else "$it" }, p.threads.toString()) { p.threads = it.toInt() }
+            Segmented(threadOptions.map { it.toString() to if (it == 0) "Auto" else "$it" }, p.threads.toString()) {
+                p.threads = it.toInt()
+                p.tryStandardAgain()
+            }
         }
         Text("Running now", color = C.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
         for (m in Model.entries) {

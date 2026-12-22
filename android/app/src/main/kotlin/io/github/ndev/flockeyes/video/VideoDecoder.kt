@@ -9,7 +9,9 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.SystemClock
 import io.github.ndev.flockeyes.core.image.Yuv
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -27,12 +29,18 @@ class VideoInfo(
     val aspect: Double get() = height.toDouble() / width
 }
 
+/** The phone's decoder stopped answering part-way. */
+class DecoderStalled : IOException("the phone’s video decoder stopped answering")
+
 /**
  * Reads a video's frames with the phone's own decoder (MediaCodec), as upright bitmaps no bigger than
  * asked, for the same AI as the camera. Nothing is written anywhere.
  */
 class VideoDecoder(private val context: Context, private val uri: Uri) {
     companion object {
+        /** How long the decoder may go without taking in or giving out anything (ms). */
+        private const val STALLED = 15_000L
+
         // "20260929T071000.000Z"
         private fun parseDate(s: String?): Long? {
             if (s.isNullOrBlank()) return null
@@ -72,29 +80,36 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
 
     private fun track(): Pair<MediaExtractor, MediaFormat> {
         val ex = MediaExtractor()
-        ex.setDataSource(context, uri, null)
-        for (i in 0 until ex.trackCount) {
-            val f = ex.getTrackFormat(i)
-            if (f.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
-                ex.selectTrack(i)
-                return ex to f
+        try {
+            ex.setDataSource(context, uri, null)
+            for (i in 0 until ex.trackCount) {
+                val f = ex.getTrackFormat(i)
+                if (f.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
+                    ex.selectTrack(i)
+                    return ex to f
+                }
             }
+            throw IllegalArgumentException("That file has no video in it")
+        } catch (e: Throwable) {
+            ex.release()
+            throw e
         }
-        ex.release()
-        throw IllegalArgumentException("That file has no video in it")
     }
 
     /**
      * Decodes the video from the start and calls `onFrame` with frames at least `stepMs` apart (by the
      * video's own clock, from 0), as upright bitmaps whose longer side is at most about `maxSide`. The
-     * bitmap is reused from frame to frame: copy what needs keeping. `onFrame` returns false to stop.
+     * bitmap is reused from frame to frame: copy what needs keeping. `onFrame` returns false to stop;
+     * `stop` is asked all the time, also while no frames come. Throws [DecoderStalled] if none ever will.
      */
-    fun frames(maxSide: Int, stepMs: Double, onFrame: (Bitmap, Double) -> Boolean) {
+    fun frames(maxSide: Int, stepMs: Double, stop: () -> Boolean = { false }, onFrame: (Bitmap, Double) -> Boolean) {
         val (ex, fmt) = track()
-        val mime = fmt.getString(MediaFormat.KEY_MIME)!!
-        val rotation = if (fmt.containsKey(MediaFormat.KEY_ROTATION)) fmt.getInteger(MediaFormat.KEY_ROTATION) else info().rotation
-        val codec = MediaCodec.createDecoderByType(mime)
+        var made: MediaCodec? = null
         try {
+            val mime = fmt.getString(MediaFormat.KEY_MIME)!!
+            val rotation = if (fmt.containsKey(MediaFormat.KEY_ROTATION)) fmt.getInteger(MediaFormat.KEY_ROTATION) else info().rotation
+            val codec = MediaCodec.createDecoderByType(mime)
+            made = codec
             // Flexible YUV, so every decoder's frames can be read the same way (getOutputImage).
             fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
             codec.configure(fmt, null, null, 0)
@@ -105,10 +120,13 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
             var first = -1L
             var next = 0.0
             var idle = 0
+            var alive = SystemClock.elapsedRealtime()
             while (true) {
+                if (stop()) break
                 if (!inputDone) {
                     val i = codec.dequeueInputBuffer(10_000)
                     if (i >= 0) {
+                        alive = SystemClock.elapsedRealtime()
                         val buf = codec.getInputBuffer(i)!!
                         val n = ex.readSampleData(buf, 0)
                         if (n < 0) {
@@ -143,22 +161,27 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
                     }
                     codec.releaseOutputBuffer(o, false)
                     if (end || !keepGoing) break
+                    // After the frame has been looked at, which may take its time.
+                    alive = SystemClock.elapsedRealtime()
                 } else if (o == MediaCodec.INFO_TRY_AGAIN_LATER && inputDone) {
                     // Some decoders never flag the end: give up after a few seconds of nothing.
-                    if (++idle > 300) break
+                    if (first >= 0 && ++idle > 300) break
                 }
+                if (SystemClock.elapsedRealtime() - alive > STALLED) throw DecoderStalled()
             }
         } finally {
-            runCatching { codec.stop() }
-            runCatching { codec.release() }
+            made?.let { c ->
+                runCatching { c.stop() }
+                runCatching { c.release() }
+            }
             runCatching { ex.release() }
         }
     }
 
     /** One upright frame near the start (for setting the lines). */
-    fun still(maxSide: Int, atMs: Double = 500.0): Bitmap? {
+    fun still(maxSide: Int, atMs: Double = 500.0, stop: () -> Boolean = { false }): Bitmap? {
         var out: Bitmap? = null
-        frames(maxSide, 1.0) { b, t ->
+        frames(maxSide, 1.0, stop) { b, t ->
             out = b.copy(Bitmap.Config.ARGB_8888, false)
             t < atMs
         }

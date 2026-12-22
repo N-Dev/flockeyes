@@ -105,7 +105,7 @@ fun DebugScreen(onClose: () -> Unit) {
             }
         }
         Text(
-            "Kept in memory only (the last 1,000 lines). Copy or Share sends it with the phone’s details, for a bug report. No pictures are in it, only cows’ names and match scores.",
+            "Kept in memory only (the last 1,000 lines). Copy or Share sends it with the phone’s details, for a bug report. No pictures are in it, and not where counts were made. Cows’ names, field and gate names, match scores and your settings are.",
             color = C.muted, fontSize = 11.5.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         if (shown.isEmpty()) {

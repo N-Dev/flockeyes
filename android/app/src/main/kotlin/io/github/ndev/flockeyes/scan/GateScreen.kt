@@ -91,8 +91,10 @@ import io.github.ndev.flockeyes.ui.Pill
 import io.github.ndev.flockeyes.ui.RoundButton
 import io.github.ndev.flockeyes.ui.Segmented
 import io.github.ndev.flockeyes.ui.rememberNotificationRequest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -114,7 +116,8 @@ fun GateScreen() {
     val prefs = app.prefs
     val context = LocalContext.current
     val view = LocalView.current
-    val ui by app.gate.ui.collectAsState()
+    val live = app.gate.ui.collectAsState()
+    val ui by stillOf(live)
     val notice by app.engine.notice.collectAsState()
     val prefsVersion by prefs.version.collectAsState()
     val config = LocalConfiguration.current
@@ -132,6 +135,8 @@ fun GateScreen() {
     val host = app.camera
     val zoomInfo by host.zoom.collectAsState()
     val bg by host.background.collectAsState()
+    val problem by host.problem.collectAsState()
+    var stopping by remember { mutableStateOf(false) }
     val use = remember { BackgroundService.use(app) }
     val askNotifications = rememberNotificationRequest()
     val here = if (landscape) "landscape" else "portrait"
@@ -140,9 +145,9 @@ fun GateScreen() {
     val aspect = if (ui.ready) ui.aspect else if (landscape) 9.0 / 16 else 16.0 / 9
     val saved = remember(prefsVersion) { prefs.gateLine }
     val line = if (editing) draft else saved
-    val roi = if (editing) Gate.region(draft, aspect) else ui.roi
+    val roi = if (editing) Gate.region(draft, aspect) else null
 
-    LaunchedEffect(prefsVersion) { app.gate.reconfigure() }
+    LaunchedEffect(prefsVersion) { withContext(Dispatchers.Default) { app.gate.reconfigure() } }
 
     fun openEditor(level: Boolean? = null) {
         if (ui.running) return
@@ -173,7 +178,6 @@ fun GateScreen() {
         // The line fits the picture this way round (and at this zoom): the Gate tab keeps to both.
         prefs.gateOrientation = here
         prefs.gateSetupDone = true
-        app.gate.reconfigure()
         editing = false
     }
 
@@ -247,9 +251,12 @@ fun GateScreen() {
 
     fun startStop() {
         if (ui.running) {
-            val n = ui.count
-            val id = app.gate.stop()
+            if (stopping) return
+            stopping = true
             scope.launch {
+                val id = app.gate.finish()
+                stopping = false
+                val n = app.gate.ui.value.count
                 val r = snack.showSnackbar("Saved: $n crossing${if (n == 1) "" else "s"}", actionLabel = "See it", duration = SnackbarDuration.Long)
                 if (r == SnackbarResult.ActionPerformed && id != null) app.openCount.value = id
             }
@@ -258,7 +265,8 @@ fun GateScreen() {
             // Counting keeps to the way round it started, so a knock doesn't move the line.
             if (prefs.gateOrientation.isEmpty()) prefs.gateOrientation = here
             if (prefs.backgroundCounting) askNotifications()
-            app.gate.start(prefs.gateName.ifBlank { "Gate" })
+            val name = prefs.gateName.ifBlank { "Gate" }
+            scope.launch(Dispatchers.Default) { app.gate.start(name) }
             lastTouch[0] = System.currentTimeMillis()
             warnedBattery = false
         }
@@ -278,8 +286,9 @@ fun GateScreen() {
         val stage: @Composable (Modifier) -> Unit = { m ->
             Box(m.background(Color.Black)) {
                 CameraPreview(Modifier.fillMaxSize(), use, if (editing) draftZoom else prefs.gateZoom.toFloat())
-                CowOverlay(
-                    boxes = ui.boxes, raw = ui.raw, aspect = aspect, roi = roi, debug = prefs.debug,
+                // Dimmed, nobody is looking: not drawn.
+                if (!dimmed) LiveOverlay(
+                    live, aspect = aspect, roi = roi, debug = prefs.debug,
                     line = line, editing = editing,
                     dir1 = if (editing) dir1.ifBlank { Gate.directionNames(draft, aspect).first } else prefs.dir1,
                     dir2 = if (editing) dir2.ifBlank { Gate.directionNames(draft, aspect).second } else prefs.dir2,
@@ -299,20 +308,11 @@ fun GateScreen() {
                         }
                     },
                 )
+                Trouble(problem, ui, { host.retry() }, Modifier.align(Alignment.Center))
                 Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val status = if (!ui.ready) ui.status else "${if (ui.running) "Counting" else "Watching"} · ${fpsText(ui.fps)} fps"
                         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            Pill(
-                                status, dot = if (!ui.ready) C.amber else if (ui.running) C.red else C.accent,
-                                modifier = Modifier.clickable {
-                                    scope.launch {
-                                        snack.showSnackbar(
-                                            if (ui.ready) "${ui.model} cow finder ${ui.msFind.toInt()} ms a frame · a look at a cow ${ui.msLook.toInt()} ms" else ui.status,
-                                        )
-                                    }
-                                },
-                            )
+                            StatusPill(live, problem) { scope.launch { snack.showSnackbar(it) } }
                         }
                         Box {
                             RoundButton(Icons.Filled.MoreVert, "More") { menu = true }
@@ -349,7 +349,7 @@ fun GateScreen() {
                             }
                         }
                     }
-                    if (prefs.debug && !editing && ui.ready) ScanDebug(ui, Modifier.padding(horizontal = 12.dp))
+                    if (prefs.debug && !editing && ui.ready) LiveDebug(live, Modifier.padding(horizontal = 12.dp))
                 }
                 if (editing) {
                     Text(
@@ -402,10 +402,10 @@ fun GateScreen() {
                         OutlinedButton(onClick = { openEditor() }, enabled = !ui.running, modifier = Modifier.weight(1f)) { Text("Set up") }
                         Button(
                             onClick = { startStop() },
-                            enabled = ui.ready || ui.running,
+                            enabled = (ui.ready || ui.running) && !stopping,
                             modifier = Modifier.weight(1.4f),
                             colors = ButtonDefaults.buttonColors(containerColor = if (ui.running) C.red else C.accent, contentColor = C.onAccent),
-                        ) { Text(if (ui.running) "Stop" else "Start counting", fontWeight = FontWeight.Bold) }
+                        ) { Text(if (stopping) "Saving…" else if (ui.running) "Stop" else "Start counting", fontWeight = FontWeight.Bold) }
                     }
                 }
             }

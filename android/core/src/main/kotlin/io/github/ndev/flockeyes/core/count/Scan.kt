@@ -85,7 +85,9 @@ class Look(val trackId: Int, val px: IntArray, val aspect: Double, val quality: 
  * A cow counted: in a field count once per cow (dir 0); at a gate each time one crosses (dir 1 or 2).
  * `cowId` is null for a cow that wasn't recognised. `t` is the real date and time (ms).
  */
-class Sighting(val cowId: Int?, val t: Long, val score: Double, val fresh: Boolean, val dir: Int = 0, val trackId: Int = 0)
+class Sighting(val cowId: Int?, val t: Long, val score: Double, val fresh: Boolean, val dir: Int = 0, val trackId: Int = 0) {
+    internal fun of(cow: Int) = Sighting(cow, t, score, fresh, dir, trackId)
+}
 
 /** What one count has found so far. */
 class Session(val gate: Boolean) {
@@ -243,6 +245,28 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
     private val overlapped = HashSet<Int>()
     private val close = HashSet<Int>()
 
+    /** How many of the herd's merges this count has taken in. */
+    private var merged = 0
+
+    /**
+     * Two cows merged in the Herd tab while a count runs are one cow in the count too: what was seen of the
+     * one that went is the other's.
+     */
+    private fun followMerges() {
+        while (merged < herd.merges.size) {
+            val (into, from) = herd.merges[merged++]
+            session.seen.remove(from)?.let { if (into !in session.seen) session.seen[into] = it.of(into) }
+            // One the herd knew before this count isn't new, whichever of the two entries was.
+            if (!session.fresh.remove(from)) session.fresh.remove(into)
+            for (i in session.sightings.indices) if (session.sightings[i].cowId == from) session.sightings[i] = session.sightings[i].of(into)
+            for (p in places) {
+                if (p.cowId == from) p.cowId = into
+                if (p.notCow == from) p.notCow = into
+            }
+            for (tr in tracker.tracks) if (tr.cowId == from) tr.cowId = into
+        }
+    }
+
     /** Whether two boxes, each grown by `by` of its own size on every side, meet. */
     private fun touching(a: DoubleArray, b: DoubleArray, by: Double): Boolean {
         val ax = (a[2] - a[0]) * by
@@ -254,6 +278,7 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
 
     fun start(gate: Boolean) = synchronized(herd) {
         session = Session(gate)
+        followMerges()
         counting = true
         inView.clear()
         places.clear()
@@ -270,11 +295,14 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
             tr.created = false
             tr.place = null
             tr.notPlace = null
+            tr.wasPlaced = false
             // A cow already named is at its place from the first frame.
             tr.namePlace = tr.cowId != null
             tr.counted = false
             tr.crossings.clear()
+            // Where it is now is where it comes from: one that went through before the count began isn't counted.
             tr.side = 0
+            tr.firstFoot = foot(tr.box)
             // Cows in view that aren't named yet are looked at afresh, now that they can be learnt.
             if (tr.cowId == null) {
                 tr.looks.clear()
@@ -286,6 +314,7 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
     /** Ends the count: every cow still in view is finished with. Returns the last sightings to save. */
     fun stop(now: Long): List<Sighting> = synchronized(herd) {
         if (!counting) return emptyList()
+        followMerges()
         val saved = ArrayList<Sighting>()
         val named = ArrayList<Track>()
         for (tr in tracker.tracks) finish(tr, now, saved, named, ending = false)
@@ -302,6 +331,7 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
      * cow that crossed the gate or was about to be named isn't lost. Returns the sightings to save.
      */
     fun reset(now: Long = System.currentTimeMillis()): List<Sighting> = synchronized(herd) {
+        followMerges()
         val saved = ArrayList<Sighting>()
         if (counting) {
             val named = ArrayList<Track>()
@@ -317,7 +347,12 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
 
     // ---------------------------------------------------------------- frames
 
-    fun frame(dets: List<Det>, frame: Frame, t: Double, now: Long, budget: Int = 2): FrameOut = synchronized(herd) {
+    /**
+     * One frame. `budget`: how many pictures of cows may be asked for; `checks`: how many of those may be of
+     * cows already named (on a slow phone they wait until no unnamed cow is waiting for an answer).
+     */
+    fun frame(dets: List<Det>, frame: Frame, t: Double, now: Long, budget: Int = 2, checks: Int = budget): FrameOut = synchronized(herd) {
+        followMerges()
         frameW = frame.width
         frameH = frame.height
         val aspect = frame.height.toDouble() / frame.width
@@ -399,7 +434,10 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
         val want = live.filter { wantsLook(it, t) }
             .sortedWith(compareBy<Track>({ if (it.cowId == null) 0 else 1 }, { if (it.cowId == null) it.looks.size + it.waiting else 0 }, { it.lastSampleT }))
         val looks = ArrayList<Look>()
-        for (tr in want.take(budget)) {
+        var checked = 0
+        for (tr in want) {
+            if (looks.size >= budget) break
+            if (tr.cowId != null && ++checked > checks) break
             val px = embedder.crop(frame, tr.box)
             val wPx = (tr.box[2] - tr.box[0]) * frame.width
             val hPx = (tr.box[3] - tr.box[1]) * frame.height
@@ -466,6 +504,7 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
 
     /** The recognition model's answer for a picture from [frame]. */
     fun look(look: Look, emb: FloatArray, now: Long): LookOut = synchronized(herd) {
+        followMerges()
         val tr = tracker.tracks.firstOrNull { it.id == look.trackId } ?: return LookOut(null, emptyList())
         tr.waiting = max(0, tr.waiting - 1)
         tr.sampled++
@@ -830,6 +869,7 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
                 }
             }
             val p = tr.place!!
+            tr.wasPlaced = true
             if (whole) moveTo(p, tr)
             // Time between frames counts up to a point: a gap is the cow out of sight, not seen.
             if (p.hits > 0) p.seenMs += min(t - p.lastT, 300.0)
@@ -942,13 +982,23 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
         p.cowId = null
     }
 
-    /** Field count: a named cow in view is counted, once. */
-    private fun register(tr: Track, now: Long, saved: MutableList<Sighting>) {
+    /**
+     * Field count: a named cow in view is counted, once. So is one that isn't of the herd (with learning
+     * off), by where it stands: it has no name to know it by when the phone comes back to it. `ending`: it
+     * has gone, so one that never had a place is counted now.
+     */
+    private fun register(tr: Track, now: Long, saved: MutableList<Sighting>, ending: Boolean = false) {
         if (tr.counted || tr.hits < 2) return
         val id = tr.cowId
         if (id == null) {
             if (tr.unknown) {
+                val p = tr.place
+                if (p == null && (!ending || tr.wasPlaced)) return
                 tr.counted = true
+                if (p != null) {
+                    if (p.stranger) return
+                    p.stranger = true
+                }
                 session.unknown++
                 val s = Sighting(null, now, 0.0, false, 0, tr.id)
                 session.sightings.add(s)
@@ -1012,7 +1062,7 @@ class Scan(val herd: Herd, val opt: ScanOptions, private val embedder: Embedder)
             if (cow != null) herd.sawNow(cow, now) else session.unknown += tr.crossings.size
             tr.crossings.clear()
         } else {
-            register(tr, now, saved)
+            register(tr, now, saved, ending = true)
         }
     }
 

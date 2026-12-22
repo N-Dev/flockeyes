@@ -179,6 +179,86 @@ class ScanLogicTest {
     }
 
     @Test
+    fun strangersThatLeaveThePictureAndComeBackAreCountedOnce() {
+        val f = Field(opt = ScanOptions(learn = false))
+        f.scan.start(gate = false)
+        repeat(3) {
+            f.steps(14, row(3))
+            f.steps(10, emptyMap(), dtMs = 300.0)
+        }
+        assertEquals(3, f.scan.session.unknown, "three cows, however often the phone passes over them")
+        assertEquals(3, f.scan.session.count)
+        assertEquals(3, f.scan.session.sightings.size)
+        // A fourth, somewhere else, is another cow.
+        f.steps(14, row(4))
+        f.scan.stop(f.now)
+        assertEquals(4, f.scan.session.unknown)
+        assertEquals(4, f.scan.session.count)
+    }
+
+    @Test
+    fun cowsMergedDuringACountAreOneCowInIt() {
+        val f = Field()
+        // Cow 2 is seen on its own later: the herd's keeper knows it's cow 1 from its other side.
+        f.scan.start(gate = false)
+        f.steps(14, mapOf(1 to Field.box(0.1)))
+        f.steps(10, emptyMap(), dtMs = 300.0)
+        f.steps(14, mapOf(2 to Field.box(0.7)))
+        assertEquals(2, f.scan.session.count)
+        val (a, b) = f.herd.cows.toList()
+        f.herd.merge(a, b)
+        f.steps(6, mapOf(2 to Field.box(0.7)))
+        assertEquals(1, f.scan.session.count, "one cow")
+        assertEquals(setOf(a.id), f.scan.session.seen.keys.toSet())
+        assertEquals(setOf(a.id), f.scan.session.fresh.toSet(), "new in this count, once")
+        assertEquals(a.id, f.names()[2], "the box on the screen goes by the name that was kept")
+    }
+
+    @Test
+    fun mergingCowsThatStandSideBySideDoesNotAddToTheCount() {
+        val f = Field()
+        f.scan.start(gate = false)
+        f.steps(14, row(3))
+        val (a, b) = f.herd.cows.toList()
+        f.herd.merge(a, b)
+        f.steps(10, row(3))
+        assertEquals(3, f.scan.session.count, "three stand there, whatever they're called")
+    }
+
+    @Test
+    fun aNewCowMergedIntoOneTheHerdKnewIsNotNew() {
+        val f = Field()
+        f.scan.start(gate = false)
+        f.steps(14, mapOf(1 to Field.box(0.1)))
+        f.scan.stop(f.now)
+        f.steps(10, emptyMap(), dtMs = 300.0)
+        f.scan.start(gate = false)
+        f.steps(14, mapOf(2 to Field.box(0.7)))
+        assertEquals(1, f.scan.session.fresh.size)
+        val (old, new) = f.herd.cows.toList()
+        f.herd.merge(old, new)
+        f.step(emptyMap())
+        assertEquals(0, f.scan.session.fresh.size)
+        assertEquals(setOf(old.id), f.scan.session.seen.keys.toSet())
+    }
+
+    @Test
+    fun cowsAlreadyNamedWaitForTheOthersToBeLookedAt() {
+        val f = Field()
+        f.scan.start(gate = false)
+        f.steps(14, row(2))
+        assertEquals(2, f.herd.size)
+        // Long enough that both named cows are due another look, and a new one walks in.
+        val boxes = row(3).values.map { Det("cow", 0.9, it) }
+        f.steps(3, row(3), dtMs = 200.0)
+        f.t += 1000
+        f.scan.tracker.tracks.forEach { it.lastSampleT = -1e9 }
+        val out = f.scan.frame(boxes, BlankFrame(), f.t, f.now, budget = 4, checks = 0)
+        val unnamed = f.scan.tracker.tracks.filter { it.cowId == null }.map { it.id }
+        assertEquals(unnamed, out.looks.map { it.trackId }, "only the cow with no name yet")
+    }
+
+    @Test
     fun cowsTooSmallToTellApartStillCountByHowManyAreInView() {
         val f = Field()
         f.scan.start(gate = false)
@@ -792,6 +872,31 @@ class ScanLogicTest {
         val saved = f.scan.stop(f.now)
         assertEquals(1, saved.size)
         assertNotNull(saved[0].cowId)
+    }
+
+    @Test
+    fun aCowThatWentThroughBeforeTheCountBeganIsNotCounted() {
+        val f = Field()
+        f.scan.line = Gate.default()
+        // It walks through while the app is only watching, and stands on the far side.
+        for (i in 0..24) f.step(mapOf(1 to Field.box(0.05 + 0.6 * i / 24, feet = 0.8, w = 0.2, h = 0.3)))
+        f.scan.start(gate = true)
+        f.steps(6, mapOf(1 to Field.box(0.65, feet = 0.8, w = 0.2, h = 0.3)))
+        assertEquals(0, f.scan.session.tally[0])
+        // Going back the other way it is.
+        for (i in 0..24) f.step(mapOf(1 to Field.box(0.65 - 0.6 * i / 24, feet = 0.8, w = 0.2, h = 0.3)))
+        assertEquals(listOf(1, 0, 1), f.scan.session.tally.toList())
+    }
+
+    @Test
+    fun aCowHalfWayToTheLineWhenTheCountBeginsIsCounted() {
+        val f = Field()
+        f.scan.line = Gate.default()
+        fun at(i: Int) = mapOf(1 to Field.box(0.05 + 0.6 * i / 24, feet = 0.8, w = 0.2, h = 0.3))
+        for (i in 0..13) f.step(at(i))
+        f.scan.start(gate = true)
+        for (i in 14..24) f.step(at(i))
+        assertEquals(listOf(1, 1, 0), f.scan.session.tally.toList())
     }
 
     @Test

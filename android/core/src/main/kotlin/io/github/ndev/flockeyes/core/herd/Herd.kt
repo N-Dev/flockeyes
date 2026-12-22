@@ -89,6 +89,9 @@ class Herd(var maxViews: Int = 12) {
     var version = 0
         private set
 
+    /** Every merge since the app started, oldest first (the cow kept, the one that went): a count that is running follows them. */
+    val merges = ArrayList<Pair<Int, Int>>()
+
     val cows: List<Cow> get() = list
     val size: Int get() = list.size
     operator fun get(id: Int): Cow? = byId[id]
@@ -206,6 +209,7 @@ class Herd(var maxViews: Int = 12) {
         from.views.clear()
         list.remove(from)
         byId.remove(from.id)
+        merges.add(into.id to from.id)
         listener?.merged(into, from.id)
         while (into.views.size > maxViews) {
             val gone = into.views.removeAt(into.mostRedundant())

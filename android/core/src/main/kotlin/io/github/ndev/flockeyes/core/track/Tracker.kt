@@ -43,6 +43,9 @@ class Place(val id: Int, var x: Double, var y: Double, var w: Double, var h: Dou
     var firstT = 0.0
     var naming = false
 
+    /** With learning off: a cow that isn't one of the herd was counted here. */
+    var stranger = false
+
     fun box() = doubleArrayOf(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
 }
 
@@ -68,8 +71,8 @@ class Track internal constructor(val id: Int, t: Double, box: DoubleArray, score
     var vy = 0.0
     val first: DoubleArray = centre(box)
 
-    /** Where it stood when it was first seen (for the gate: which side of the line it came from). */
-    val firstFoot: DoubleArray = foot(box)
+    /** Where it stood when it was first seen, or when the count began (for the gate: which side of the line it came from). */
+    var firstFoot: DoubleArray = foot(box)
 
     // ------------------------------------------------------------ who it is
     /** Looks of this cow gathered while it's unnamed. */
@@ -114,6 +117,9 @@ class Track internal constructor(val id: Int, t: Double, box: DoubleArray, score
     /** Its place in the field (a field count: see Scan.places); and a place that turned out to be another cow's. */
     var place: Place? = null
     var notPlace: Place? = null
+
+    /** It has had a place during this count. */
+    var wasPlaced = false
 
     /** A look has just settled who this is: the place it stands on next is that cow's. */
     var namePlace = false
