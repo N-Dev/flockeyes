@@ -233,6 +233,23 @@ private fun CountScreen(c: CountInfo, onClose: () -> Unit) {
                 if (c.note.isNotBlank()) Text(c.note, color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
 
+            c.spot?.let { s ->
+                SectionTitle("WHERE")
+                Card {
+                    Text(s.text(), color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, style = TNUM)
+                    Text(s.accuracyText().replaceFirstChar { it.uppercase() }, color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp))
+                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            if (!Share.map(context, s, countTitle(c))) Toast.makeText(context, "No maps app on this phone", Toast.LENGTH_LONG).show()
+                        }) { Text("Open in maps", color = C.accent) }
+                        TextButton(onClick = {
+                            app.db.setSpot(c.id, c.started, null)
+                            app.dataChanged()
+                        }) { Text("Forget where", color = C.red) }
+                    }
+                }
+            }
+
             SectionTitle(if (c.kind == "gate") "WENT THROUGH" else "COUNTED")
             Card {
                 if (sightings.isEmpty()) Text("No cows were recognised in this count.", color = C.muted, fontSize = 13.sp)

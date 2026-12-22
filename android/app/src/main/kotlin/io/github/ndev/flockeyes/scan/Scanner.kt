@@ -17,6 +17,7 @@ import io.github.ndev.flockeyes.core.detect.CowDetector
 import io.github.ndev.flockeyes.core.detect.Det
 import io.github.ndev.flockeyes.core.reid.Embedder
 import io.github.ndev.flockeyes.core.track.Track
+import io.github.ndev.flockeyes.data.Whereabouts
 import io.github.ndev.flockeyes.debug.DebugLog
 import io.github.ndev.flockeyes.service.BackgroundService
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -128,6 +129,9 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
     private var savedAt = 0L
     private var swings = 0
 
+    /** Finding where this count is being made (if that's wanted). */
+    private var place: Whereabouts? = null
+
     /** Settings changed (the line moved, strictness, learning): take them up. */
     fun reconfigure() {
         synchronized(lock) { applySettings() }
@@ -168,6 +172,8 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
                     "same cow at %.2f and %.2f clear of the next${if (app.herd.tuning == null) " (no tuning)" else ""}".format(bar.match, bar.margin),
             )
         }
+        // Looking starts now, with the app on the screen: Android doesn't tell an app where it is once it's put away.
+        place = countId?.let { Whereabouts.start(app, it, started) }
         // A gate count carries on with the screen off (Android shows a notification meanwhile).
         if (gate && app.prefs.backgroundCounting) BackgroundService.start(app)
     }
@@ -184,6 +190,7 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
             val id = countId
             id?.let { writeCount(it, now) }
             countId = null
+            place?.countEnded()
             ui.value = ui.value.copy(running = false, countId = null)
             DebugLog.add(if (gate) "gate" else "field", "Count stopped ($id): ${scan.session.count}")
             if (gate && BackgroundService.running.value) BackgroundService.stop(app)
@@ -195,6 +202,7 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
     /** Throws the running count away (nothing was wanted from it). */
     fun discard() {
         val id = stop() ?: return
+        place?.cancel()
         app.db.deleteCount(id)
         app.dataChanged()
     }

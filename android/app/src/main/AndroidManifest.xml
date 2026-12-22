@@ -10,6 +10,11 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- The notification while a gate count runs in the background. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Only if the user asks for it (Settings → Privacy & data): where a count was made, kept with the count. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- Only for the update check (Settings → About), which asks GitHub for the latest release. -->
     <uses-permission android:name="android.permission.INTERNET" />
 

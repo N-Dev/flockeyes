@@ -5,6 +5,10 @@ import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.NotificationManager
 import android.content.Intent
+import android.location.Criteria
+import android.location.Location
+import android.location.LocationManager
+import android.os.SystemClock
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -18,12 +22,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import io.github.ndev.flockeyes.core.count.Gate
 import io.github.ndev.flockeyes.core.count.Sighting
+import io.github.ndev.flockeyes.core.report.Spot
 import io.github.ndev.flockeyes.data.Backup
 import io.github.ndev.flockeyes.debug.DebugLog
 import io.github.ndev.flockeyes.scan.Scanner
 import io.github.ndev.flockeyes.service.BackgroundService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +58,7 @@ class ScreensTest {
             p.strictness = "normal"
             p.gapOverride = 0.0
             p.backgroundCounting = false
+            p.savePlace = false
             p.gateLine = Gate.default()
             p.gateOrientation = ""
             p.orientation = "auto"
@@ -60,7 +67,9 @@ class ScreensTest {
     }
 
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(Manifest.permission.CAMERA, Manifest.permission.POST_NOTIFICATIONS))
+    val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(
+        Manifest.permission.CAMERA, Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION,
+    ))
         .around(quiet).around(compose)
 
     private val app: App get() = App.instance
@@ -296,6 +305,89 @@ class ScreensTest {
         settle(2000)
         Shots.take("14-gate-count")
         compose.onNodeWithContentDescription("Back").performClick()
+    }
+
+    private fun shell(cmd: String) {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd).use { fd ->
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).readBytes()
+        }
+    }
+
+    /** Where a count was made: not kept unless asked for; then found (from a pretend position), shown, and forgotten again. */
+    @Suppress("DEPRECATION")
+    @Test
+    fun whereACountWasMadeIsKeptOnlyIfAsked() {
+        compose.onNodeWithTag("tab-settings").performClick()
+        waitForText("RECOGNISING COWS")
+        val lm = app.getSystemService(LocationManager::class.java)
+        shell("cmd location set-location-enabled true")
+        shell("appops set ${app.packageName} android:mock_location allow")
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, "fused")
+        fun stand(lat: Double, lon: Double, metres: Float) {
+            for (p in providers) runCatching {
+                lm.setTestProviderLocation(p, Location(p).apply {
+                    latitude = lat
+                    longitude = lon
+                    accuracy = metres
+                    time = System.currentTimeMillis()
+                    elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+                })
+            }
+        }
+        val sc = app.field
+        try {
+            val made = providers.filter { p ->
+                runCatching {
+                    lm.addTestProvider(p, false, false, false, false, true, true, true, Criteria.POWER_LOW, Criteria.ACCURACY_FINE)
+                    lm.setTestProviderEnabled(p, true)
+                }.isSuccess
+            }
+            assertTrue("the GPS can be stood in for ($made)", LocationManager.GPS_PROVIDER in made)
+            stand(53.52631, -7.33900, 400f)
+
+            // Off: nothing is kept.
+            sc.start("Not asked")
+            settle(2000)
+            val without = sc.stop()!!
+            assertNull(app.db.count(without)!!.spot)
+
+            // On: a rough position first, then a good one.
+            app.prefs.savePlace = true
+            stand(53.52631, -7.33900, 400f)
+            sc.start("Lake field")
+            compose.waitUntil(15_000) { app.db.counts().any { it.name == "Lake field" && it.spot != null } }
+            compose.waitUntil(15_000) {
+                stand(53.52640, -7.33910, 8f)
+                Thread.sleep(500)
+                app.db.counts().any { it.name == "Lake field" && (it.spot?.accuracy ?: 999.0) < 15 }
+            }
+            val id = sc.stop()!!
+            val s = app.db.count(id)!!.spot!!
+            Shots.log("place: ${s.text()}, ${s.accuracyText()}")
+            assertEquals(53.52640, s.lat, 1e-6)
+            assertEquals(-7.33910, s.lon, 1e-6)
+            waitForText("Forget where counts were made")
+            compose.onNodeWithText("Save where each count was made").performScrollTo()
+            settle()
+            Shots.take("40-place-setting")
+
+            app.openCount.value = id
+            waitForText("WHERE")
+            compose.onNodeWithText("53.52640° N, 7.33910° W").assertExists()
+            settle()
+            Shots.take("41-place")
+            compose.onNodeWithText("Forget where").performClick()
+            compose.waitUntil(10_000) { app.db.count(id)!!.spot == null }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("WHERE").fetchSemanticsNodes().isEmpty() }
+            // A place that turns up for a count that has since been replaced by another isn't given to that one.
+            app.db.setSpot(id, 12345L, Spot(1.0, 2.0, 3.0))
+            assertNull(app.db.count(id)!!.spot)
+            compose.onNodeWithContentDescription("Back").performClick()
+        } finally {
+            app.prefs.savePlace = false
+            for (p in providers) runCatching { lm.removeTestProvider(p) }
+            shell("appops set ${app.packageName} android:mock_location default")
+        }
     }
 
     /** Starting and stopping a gate count from its screen: the tabs hide, the screen dims, it carries on in the background. */
