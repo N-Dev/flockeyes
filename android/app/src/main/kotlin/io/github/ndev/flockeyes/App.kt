@@ -15,6 +15,7 @@ import io.github.ndev.flockeyes.camera.CameraHost
 import io.github.ndev.flockeyes.core.Json
 import io.github.ndev.flockeyes.core.count.Gate
 import io.github.ndev.flockeyes.core.herd.Herd
+import io.github.ndev.flockeyes.data.Backup
 import io.github.ndev.flockeyes.data.Db
 import io.github.ndev.flockeyes.data.Updates
 import io.github.ndev.flockeyes.herd.HerdStore
@@ -78,6 +79,7 @@ class App : Application() {
         super.onCreate()
         instance = this
         prefs = Prefs(this)
+        Backup.recover(getDatabasePath(Db.NAME))
         db = Db(this)
         engine = Engine(this)
         camera = CameraHost(this)
@@ -214,6 +216,20 @@ class Prefs(context: Context) {
     /** auto | tiny | nano */
     var finderModel by str("finder", "auto")
 
+    /** Auto: when this phone was last found too slow for the standard finder (0: not). */
+    private var lightSince by long("light_since", 0L)
+
+    /** Auto uses the light finder: remembered between starts, so a slow phone doesn't begin each day too slowly. After a week the standard one gets another try. */
+    val lightForNow: Boolean get() = System.currentTimeMillis() - lightSince in 0 until 7 * 86_400_000L
+
+    fun standardIsTooSlow() {
+        lightSince = System.currentTimeMillis()
+    }
+
+    fun tryStandardAgain() {
+        if (lightSince != 0L) lightSince = 0L
+    }
+
     /** low | medium | high */
     var sensitivity by str("sensitivity", "medium")
 
@@ -299,7 +315,7 @@ class Prefs(context: Context) {
 
     // ---------------------------------------------------------------- backup
     /** Settings that belong to this phone rather than to the user (not copied by a backup). */
-    private val phoneOnly = setOf("tuned", "update_last", "update_latest", "speed_offered", "save_place")
+    private val phoneOnly = setOf("tuned", "update_last", "update_latest", "speed_offered", "save_place", "light_since")
 
     /** Every setting, with its type, for a backup: {"learn": {"t": "b", "v": true}, ...}. */
     fun export(): Map<String, Any?> = sp.all.filterKeys { it !in phoneOnly }.mapNotNull { (k, v) ->

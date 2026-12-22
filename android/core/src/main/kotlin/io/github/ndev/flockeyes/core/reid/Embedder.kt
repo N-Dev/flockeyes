@@ -7,10 +7,25 @@ import io.github.ndev.flockeyes.core.net.Tensor
 import kotlin.math.sqrt
 
 fun dot(a: FloatArray, b: FloatArray): Double {
-    var s = 0f
+    // Four sums side by side: the processor needn't wait for one addition before starting the next.
+    var s0 = 0f
+    var s1 = 0f
+    var s2 = 0f
+    var s3 = 0f
     val n = minOf(a.size, b.size)
-    for (i in 0 until n) s += a[i] * b[i]
-    return s.toDouble()
+    var i = 0
+    while (i + 3 < n) {
+        s0 += a[i] * b[i]
+        s1 += a[i + 1] * b[i + 1]
+        s2 += a[i + 2] * b[i + 2]
+        s3 += a[i + 3] * b[i + 3]
+        i += 4
+    }
+    while (i < n) {
+        s0 += a[i] * b[i]
+        i++
+    }
+    return (s0 + s1 + s2 + s3).toDouble()
 }
 
 /** Scales a vector to length 1 in place (so a dot product of two is their cosine similarity). */

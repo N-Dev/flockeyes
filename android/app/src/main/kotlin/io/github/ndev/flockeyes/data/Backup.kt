@@ -7,6 +7,7 @@ import io.github.ndev.flockeyes.BuildConfig
 import io.github.ndev.flockeyes.core.Json
 import io.github.ndev.flockeyes.debug.DebugLog
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDate
@@ -111,21 +112,78 @@ object Backup {
         return Checked(tmp, settings, summary)
     }
 
+    private val PARTS = listOf("", "-wal", "-shm", "-journal")
+
+    /** What's on the phone while a backup is put in its place: see [restore]. */
+    private fun aside(db: File) = File(db.path + ".before")
+
+    private fun move(from: File, to: File) {
+        for (s in PARTS) {
+            val f = File(from.path + s)
+            val t = File(to.path + s)
+            t.delete()
+            if (f.exists() && !f.renameTo(t)) throw IOException("couldn’t move ${f.name}")
+        }
+    }
+
+    private fun remove(db: File) {
+        for (s in PARTS) File(db.path + s).delete()
+    }
+
+    /**
+     * A restore that was cut short (the phone went off, the app was stopped) is undone: what was there
+     * before it is put back. Before the database is first opened.
+     */
+    fun recover(db: File) {
+        val old = aside(db)
+        if (!old.exists()) return
+        runCatching { move(old, db) }
+            .onSuccess { DebugLog.add("backup", "A restore was cut short: put back what was there before it") }
+            .onFailure { DebugLog.error("backup", "Couldn't put back what was there before a restore", it) }
+    }
+
     /**
      * Replaces everything on the phone with the backup: herd, counts and settings. Counting must be
-     * stopped first. Run off the main thread.
+     * stopped first. Run off the main thread. What was there is kept until the backup has been opened in
+     * its place and holds what it should; if anything goes wrong it's put back, and this throws.
      */
     fun restore(app: App, b: Checked) {
         val file = app.getDatabasePath(DB)
-        synchronized(app.herd) {
-            synchronized(app.db) {
-                app.db.close()
-                for (suffix in listOf("-wal", "-shm", "-journal")) File(file.path + suffix).delete()
-                b.db.copyTo(file, overwrite = true)
-                b.db.delete()
-                // The next use opens the restored file.
-                app.db.readableDatabase
+        val old = aside(file)
+        val fresh = File(file.path + ".new")
+        try {
+            // The slow part, which a full phone stops: nothing has been touched yet.
+            fresh.outputStream().use { out ->
+                b.db.inputStream().use { it.copyTo(out) }
+                out.fd.sync()
             }
+            synchronized(app.herd) {
+                synchronized(app.db) {
+                    app.db.checkpoint()
+                    app.db.close()
+                    try {
+                        move(file, old)
+                        if (!fresh.renameTo(file)) throw IOException("couldn’t put the backup in place")
+                        // The next use opens the restored file. (Android puts an empty one in place of a damaged one.)
+                        val d = app.db.readableDatabase
+                        if (count(d, "cows") != b.summary.cows || count(d, "counts") != b.summary.counts) throw IOException("the backup is damaged")
+                    } catch (e: Throwable) {
+                        app.db.close()
+                        if (old.exists()) {
+                            remove(file)
+                            move(old, file)
+                        }
+                        throw e
+                    }
+                    remove(old)
+                }
+            }
+        } catch (e: Throwable) {
+            DebugLog.error("backup", "The restore failed: everything is as it was", e)
+            throw e
+        } finally {
+            fresh.delete()
+            b.db.delete()
         }
         app.prefs.import(b.settings)
         app.field.scan.reset()

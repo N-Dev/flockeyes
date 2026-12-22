@@ -11,6 +11,7 @@ import android.view.Surface
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -45,6 +46,9 @@ interface FrameSink {
     /** Whether a frame captured at `timeMs` is wanted (lets idle scanning skip frames cheaply). */
     fun wants(timeMs: Double): Boolean = true
     fun onFrame(bitmap: Bitmap, timeMs: Double)
+
+    /** The frame captured at `timeMs` couldn't be dealt with. */
+    fun failed(e: Throwable, timeMs: Double) {}
 }
 
 /** Turns CameraX's RGBA frames into bitmaps, reusing one bitmap so a frame doesn't cost megabytes of garbage. */
@@ -107,6 +111,9 @@ class CameraHost(private val context: Context) : LifecycleOwner {
 
     /** What keeps the camera running without a screen (a gate count), if anything. */
     val background = MutableStateFlow<CameraUse?>(null)
+
+    /** Why there is no picture, in words for the screen (null: nothing wrong). */
+    val problem = MutableStateFlow<String?>(null)
 
     /** Frames a second arriving from the camera (whether or not they're analysed), for debug mode. */
     val cameraFps = MutableStateFlow(0.0)
@@ -173,6 +180,13 @@ class CameraHost(private val context: Context) : LifecycleOwner {
         applyZoom()
     }
 
+    /** Tries the camera again after a [problem]. */
+    fun retry() {
+        problem.value = null
+        bound = null
+        refresh()
+    }
+
     private fun applyZoom() {
         val cam = camera.value ?: return
         val zs = cam.cameraInfo.zoomState.value
@@ -215,6 +229,7 @@ class CameraHost(private val context: Context) : LifecycleOwner {
             loading = false
             provider = runCatching { f.get() }.getOrElse {
                 DebugLog.error("camera", "The camera couldn't start", it)
+                problem.value = "The camera couldn’t start"
                 null
             }
             if (provider != null) refresh()
@@ -251,16 +266,34 @@ class CameraHost(private val context: Context) : LifecycleOwner {
             camera.value = cam
             cam.cameraInfo.zoomState.removeObservers(this)
             cam.cameraInfo.zoomState.observe(this) { zs -> zoom.value = ZoomInfo(zs.zoomRatio, zs.minZoomRatio, zs.maxZoomRatio) }
+            problem.value = null
+            cam.cameraInfo.cameraState.removeObservers(this)
+            cam.cameraInfo.cameraState.observe(this) { s ->
+                val e = s.error
+                val now = e?.let { problemText(it.code) }
+                if (now != null && now != problem.value) DebugLog.add("camera", "The camera stopped with error ${e.code}: $now")
+                if (now != null) problem.value = now else if (s.type == CameraState.Type.OPEN) problem.value = null
+            }
             DebugLog.add("camera", "Camera set up for ${use.name}, asking for ${use.resolution}")
         } catch (e: Throwable) {
             bound = null
             DebugLog.error("camera", "The camera couldn't start", e)
+            problem.value = "The camera couldn’t start"
         }
     }
 
+    /** What's wrong, by CameraX's error code; null for a hiccup it gets over by itself. */
+    private fun problemText(code: Int): String? = when (code) {
+        CameraState.ERROR_CAMERA_IN_USE, CameraState.ERROR_MAX_CAMERAS_IN_USE -> "Another app is using the camera"
+        CameraState.ERROR_CAMERA_DISABLED -> "The camera is switched off on this phone"
+        CameraState.ERROR_DO_NOT_DISTURB_MODE_ENABLED -> "Do Not Disturb is keeping the camera off"
+        CameraState.ERROR_CAMERA_FATAL_ERROR, CameraState.ERROR_STREAM_CONFIG -> "The camera stopped working"
+        else -> null
+    }
+
     private fun analyze(image: ImageProxy) {
+        val t = image.imageInfo.timestamp / 1e6
         try {
-            val t = image.imageInfo.timestamp / 1e6
             if (lastFrameT > 0) {
                 val inst = 1000 / maxOf(1.0, t - lastFrameT)
                 frameFps = if (frameFps == 0.0) inst else frameFps * 0.9 + inst * 0.1
@@ -270,6 +303,7 @@ class CameraHost(private val context: Context) : LifecycleOwner {
             val s = sink ?: return
             if (s.wants(t)) s.onFrame(converter.convert(image), t)
         } catch (e: Throwable) {
+            runCatching { sink?.failed(e, t) }
             val now = System.currentTimeMillis()
             if (now - lastError > 5000) {
                 lastError = now

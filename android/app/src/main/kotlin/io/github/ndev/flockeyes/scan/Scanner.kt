@@ -20,7 +20,10 @@ import io.github.ndev.flockeyes.core.track.Track
 import io.github.ndev.flockeyes.data.Whereabouts
 import io.github.ndev.flockeyes.debug.DebugLog
 import io.github.ndev.flockeyes.service.BackgroundService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
@@ -61,6 +64,8 @@ data class ScanUi(
     val n1: Int = 0,
     val n2: Int = 0,
     val last: LastCow? = null,
+    /** The frame just analysed couldn't be, nor the ones before it: `status` says so. */
+    val failed: Boolean = false,
     /** Bumped when something is counted (for a little buzz of the picture). */
     val counted: Long = 0,
     /** Frames analysed since the app started, and looks taken. */
@@ -81,7 +86,20 @@ data class ScanUi(
     val places: List<PlaceShown> = emptyList(),
     val panX: Double = 0.0,
     val panY: Double = 0.0,
-)
+) {
+    /**
+     * Without what changes with every frame. A screen draws itself again only when this changes, and just
+     * the boxes and the timings every frame: on a slow phone drawing it all again took time from the counting.
+     */
+    fun still() = copy(
+        roi = WHOLE, boxes = emptyList(), fps = 0.0, msFind = 0.0, msPrep = 0.0, msPost = 0.0, msLook = 0.0, waiting = 0, frames = 0, looks = 0,
+        raw = emptyList(), times = emptyList(), placed = 0, places = emptyList(), panX = 0.0, panY = 0.0,
+    )
+
+    private companion object {
+        val WHOLE = doubleArrayOf(0.0, 0.0, 1.0, 1.0)
+    }
+}
 
 /**
  * Live counting from the camera, for a field or at a gate: each frame goes through the cow finder; the
@@ -90,6 +108,9 @@ data class ScanUi(
  */
 class Scanner(private val app: App, val gate: Boolean) : FrameSink {
     val ui = MutableStateFlow(ScanUi())
+
+    /** Whether a count is running, for screens that needn't know anything more (`ui` changes with every frame). */
+    val counting = MutableStateFlow(false)
     private val lock = Any()
     private val detector = CowDetector()
     private val opt = ScanOptions()
@@ -117,7 +138,10 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
     private var lastMove = 0.0
     private var fps = 0.0
     private var nextAt = 0.0
-    private var model: Model = Model.DET_TINY
+    private var model: Model = app.engine.finder()
+
+    /** Frames in a row that couldn't be analysed. */
+    private var failures = 0
     private val recent = ArrayList<Double>()
     private val times = ArrayDeque<Float>()
 
@@ -164,6 +188,7 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
             last = null
             savedAt = started
             swings = 0
+            counting.value = true
             ui.value = ui.value.copy(running = true, started = started, countId = countId, count = 0, named = 0, peak = 0, unknown = 0, fresh = 0, n1 = 0, n2 = 0, last = null, swings = 0, placed = 0)
             val bar = scan.bars()
             DebugLog.add(
@@ -178,7 +203,10 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
         if (gate && app.prefs.backgroundCounting) BackgroundService.start(app)
     }
 
-    /** Ends the count and saves it. Returns its id. */
+    /**
+     * Ends the count and saves it. Returns its id. On a slow phone this can take seconds (looks still being
+     * worked out are waited for): call it off the main thread, or use [finish].
+     */
     fun stop(): Long? {
         synchronized(lock) {
             if (!running) return null
@@ -191,7 +219,10 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
             id?.let { writeCount(it, now) }
             countId = null
             place?.countEnded()
-            ui.value = ui.value.copy(running = false, countId = null)
+            // The last looks may have changed the figures: the screen says what was saved.
+            val s = scan.session
+            ui.value = ui.value.copy(running = false, countId = null, count = s.count, named = s.seen.size, peak = s.peak, unknown = s.unknown, fresh = s.fresh.size, n1 = s.tally[1], n2 = s.tally[2])
+            counting.value = false
             DebugLog.add(if (gate) "gate" else "field", "Count stopped ($id): ${scan.session.count}")
             if (gate && BackgroundService.running.value) BackgroundService.stop(app)
             app.dataChanged()
@@ -199,7 +230,10 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
         }
     }
 
-    /** Throws the running count away (nothing was wanted from it). */
+    /** [stop], for the screens: they aren't held up while the last looks are worked out. */
+    suspend fun finish(): Long? = withContext(Dispatchers.Default + NonCancellable) { stop() }
+
+    /** Throws the running count away (nothing was wanted from it). Off the main thread, as [stop]. */
     fun discard() {
         val id = stop() ?: return
         place?.cancel()
@@ -227,17 +261,23 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
         app.db.updateCount(id, now, s.count, s.peak, s.unknown, s.fresh.size, app.herd.size, s.tally[1], s.tally[2])
     }
 
-    /** Saves the count's figures now and then, so a closed app loses nothing. */
-    fun touch() {
-        val id = countId ?: return
-        app.io.execute { runCatching { synchronized(lock) { if (running) writeCount(id, System.currentTimeMillis()) } } }
-    }
-
     // While the speed test runs, the picture pauses unless a count is running.
     override fun wants(timeMs: Double): Boolean = timeMs >= nextAt && (running || !app.engine.testing)
 
     override fun onFrame(bitmap: Bitmap, timeMs: Double) {
-        synchronized(lock) { analyse(bitmap, timeMs) }
+        synchronized(lock) {
+            analyse(bitmap, timeMs)
+            failures = 0
+        }
+    }
+
+    /** A frame couldn't be analysed. One may be a hiccup; several, and the screen must say that nothing is being counted. */
+    override fun failed(e: Throwable, timeMs: Double) {
+        if (++failures < 3) return
+        // Loading a model again takes a while and most likely fails again: not with every frame.
+        nextAt = timeMs + 2000
+        val why = if (e is OutOfMemoryError) "The phone is out of memory: close other apps" else "The AI isn’t working on this phone just now"
+        ui.value = ui.value.copy(ready = false, failed = true, status = why, boxes = emptyList(), raw = emptyList(), places = emptyList())
     }
 
     private fun analyse(bitmap: Bitmap, t: Double) {
@@ -253,12 +293,7 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
             applySettings()
         }
         val now = System.currentTimeMillis()
-        // Auto: the standard finder while the phone keeps up, else the light one.
-        val want = when (p.finderModel) {
-            "nano" -> Model.DET_NANO
-            "tiny" -> Model.DET_TINY
-            else -> model
-        }
+        val want = app.engine.finder()
         if (want != model) {
             model = want
             recent.clear()
@@ -271,7 +306,9 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
         val budget = (3 - waiting.get()).coerceIn(0, 2)
         // A field count keeps each cow's place as the phone pans: for that it must know the zoom.
         if (!gate) scan.zoom = app.camera.zoom.value?.ratio?.toDouble() ?: 1.0
-        val out = scan.frame(res.dets, f, t, now, budget)
+        // Cows already named are looked at again only when no look is waiting: on a slow phone the ones not
+        // named yet come first, and the cow finder isn't kept from its work.
+        val out = scan.frame(res.dets, f, t, now, budget, checks = if (waiting.get() == 0) 1 else 0)
         for (lk in out.looks) submit(lk)
         if (running && scan.swings != swings) {
             swings = scan.swings
@@ -302,10 +339,17 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
         lastT = t
         recent.add(res.msInfer)
         if (recent.size > 40) recent.removeAt(0)
-        if (p.finderModel == "auto" && model == Model.DET_TINY && recent.size >= 30 && recent.sorted()[recent.size / 2] > 90 * rois.size) {
-            DebugLog.add("finder", "Switched to the light cow finder: the standard one took ${recent.sorted()[recent.size / 2].toInt()} ms a frame")
-            model = Model.DET_NANO
-            recent.clear()
+        // Auto: the standard finder while the phone keeps up, else the light one. A phone far too slow for it is told sooner.
+        if (p.finderModel == "auto" && model == Model.DET_TINY && recent.size >= 10) {
+            val middle = recent.sorted()[recent.size / 2] / rois.size
+            if (middle > 180 || (recent.size >= 30 && middle > 90)) {
+                DebugLog.add("finder", "Switched to the light cow finder: the standard one took ${middle.toInt()} ms a picture")
+                p.standardIsTooSlow()
+                model = Model.DET_NANO
+                recent.clear()
+                // It won't be wanted again for a while (a video is always counted with it).
+                if (app.openVideo.value == null) app.engine.release(Model.DET_TINY)
+            }
         }
         val debug = p.debug
         if (debug) {
@@ -324,6 +368,7 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
         val bar = scan.bars()
         ui.value = ui.value.copy(
             ready = true,
+            failed = false,
             status = "",
             aspect = aspect,
             roi = if (rois.size == 1) rois[0] else doubleArrayOf(0.0, 0.0, 1.0, 1.0),

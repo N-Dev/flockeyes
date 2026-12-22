@@ -22,7 +22,9 @@ versions install over the old one and keep the herd, counts and settings. Androi
 2. **The tracker** follows each box from frame to frame.
 3. **The recogniser** (MegaDescriptor) turns a picture of a cow into 768 numbers; pictures of the same cow
    give similar numbers. A few pictures of each tracked cow ("looks") go through it, on a second thread so
-   the picture keeps moving. Only good pictures are used: the cow finder is sure of the box, it's big
+   the picture keeps moving. The two share the phone's cores: looks keep to half of them, idle threads
+   sleep rather than spin, and cows with no name yet go before those being looked at again (with both
+   models on every core and spinning, each took more than twice as long). Only good pictures are used: the cow finder is sure of the box, it's big
    enough, not cut off by the edge, and not touching another cow's (a small box against a big one is taken
    for a piece of that animal, a head or a rump, and left out altogether).
 4. **The tuning.** The numbers change with how a cow stands and how its box was cut as well as with which

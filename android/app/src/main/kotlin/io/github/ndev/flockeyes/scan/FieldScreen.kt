@@ -82,8 +82,10 @@ import io.github.ndev.flockeyes.ui.Pill
 import io.github.ndev.flockeyes.ui.RoundButton
 import io.github.ndev.flockeyes.ui.cows
 import io.github.ndev.flockeyes.video.VideoCountScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val TNUM = TextStyle(fontFeatureSettings = "tnum")
 
@@ -108,7 +110,8 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
     val app = App.instance
     val prefs = app.prefs
     val view = LocalView.current
-    val ui by app.field.ui.collectAsState()
+    val live = app.field.ui.collectAsState()
+    val ui by stillOf(live)
     val notice by app.engine.notice.collectAsState()
     val data by app.dataVersion.collectAsState()
     val config = LocalConfiguration.current
@@ -118,6 +121,7 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
     val host = app.camera
     val zoomInfo by host.zoom.collectAsState()
     val bg by host.background.collectAsState()
+    val problem by host.problem.collectAsState()
     // A gate count is running in the background: the camera can't count a field at the same time.
     val busy = bg != null && bg?.sink !== app.field
     val use = remember { CameraUse(app.field, CameraHost.FIELD_RES, "field") }
@@ -126,13 +130,22 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
     var naming by rememberSaveable { mutableStateOf<Long?>(null) }
     var namingCount by rememberSaveable { mutableStateOf(0) }
     var discard by remember { mutableStateOf(false) }
+    var stopping by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val aspect = if (ui.ready) ui.aspect else if (landscape) 9.0 / 16 else 16.0 / 9
 
     // Settings changed elsewhere (strictness, learning): the scanner takes them up.
     val prefsVersion by prefs.version.collectAsState()
-    LaunchedEffect(prefsVersion) { app.field.reconfigure() }
-    LaunchedEffect(zoom) { prefs.fieldZoom = zoom.toDouble() }
+    LaunchedEffect(prefsVersion) { withContext(Dispatchers.Default) { app.field.reconfigure() } }
+    // Kept once the fingers are still: a pinch changes it many times a second.
+    fun keepZoom() {
+        if (prefs.fieldZoom != zoom.toDouble()) prefs.fieldZoom = zoom.toDouble()
+    }
+    LaunchedEffect(zoom) {
+        delay(400)
+        keepZoom()
+    }
+    DisposableEffect(Unit) { onDispose { keepZoom() } }
     LaunchedEffect(ui.running) {
         while (ui.running) {
             now = System.currentTimeMillis()
@@ -173,7 +186,7 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
                         Spacer(Modifier.height(6.dp))
                         Text("Stop the gate count to count a field.", color = C.muted)
                         Spacer(Modifier.height(14.dp))
-                        OutlinedButton(onClick = { app.gate.stop() }) { Text("Stop the gate count") }
+                        OutlinedButton(onClick = { scope.launch { app.gate.finish() } }) { Text("Stop the gate count") }
                     }
                 } else {
                     Box(
@@ -187,27 +200,14 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
                         },
                     ) {
                         CameraPreview(Modifier.fillMaxSize(), use, zoom)
-                        CowOverlay(ui.boxes, ui.raw, aspect, ui.roi, prefs.debug, Modifier.fillMaxSize(), places = ui.places)
+                        LiveOverlay(live, aspect, prefs.debug, Modifier.fillMaxSize())
                     }
+                    Trouble(problem, ui, { host.retry() }, Modifier.align(Alignment.Center))
                 }
                 Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val status = when {
-                            busy -> "Counting at the gate"
-                            !ui.ready -> ui.status
-                            else -> "${if (ui.running) "Counting" else "Watching"} · ${fpsText(ui.fps)} fps" + (if (ui.waiting > 0) " · looking" else "")
-                        }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            Pill(
-                                status, dot = if (busy || !ui.ready) C.amber else if (ui.running) C.red else C.accent,
-                                modifier = Modifier.clickable {
-                                    scope.launch {
-                                        snack.showSnackbar(
-                                            if (ui.ready) "${ui.model} cow finder ${ui.msFind.toInt()} ms a frame · a look at a cow ${ui.msLook.toInt()} ms" else ui.status,
-                                        )
-                                    }
-                                },
-                            )
+                            StatusPill(live, if (busy) "Counting at the gate" else problem) { scope.launch { snack.showSnackbar(it) } }
                         }
                         Box {
                             RoundButton(Icons.Filled.MoreVert, "More") { menu = true }
@@ -240,7 +240,7 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
                             }
                         }
                     }
-                    if (prefs.debug && !busy && ui.ready) ScanDebug(ui, Modifier.padding(horizontal = 12.dp))
+                    if (prefs.debug && !busy && ui.ready) LiveDebug(live, Modifier.padding(horizontal = 12.dp))
                 }
                 val steps = zoomSteps(zoomInfo)
                 if (!busy && steps.isNotEmpty()) {
@@ -299,22 +299,26 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (ui.running) {
-                        OutlinedButton(onClick = { discard = true }, modifier = Modifier.weight(1f)) { Text("Discard") }
+                        OutlinedButton(onClick = { discard = true }, enabled = !stopping, modifier = Modifier.weight(1f)) { Text("Discard") }
                         Button(
                             onClick = {
-                                val count = ui.count
-                                val id = app.field.stop()
-                                if (id != null) {
-                                    namingCount = count
-                                    naming = id
+                                stopping = true
+                                scope.launch {
+                                    val id = app.field.finish()
+                                    stopping = false
+                                    if (id != null) {
+                                        namingCount = app.field.ui.value.count
+                                        naming = id
+                                    }
                                 }
                             },
+                            enabled = !stopping,
                             modifier = Modifier.weight(1.6f),
                             colors = ButtonDefaults.buttonColors(containerColor = C.accent, contentColor = C.onAccent),
-                        ) { Text("Finish and save", fontWeight = FontWeight.Bold) }
+                        ) { Text(if (stopping) "Saving…" else "Finish and save", fontWeight = FontWeight.Bold) }
                     } else {
                         Button(
-                            onClick = { app.field.start() },
+                            onClick = { scope.launch(Dispatchers.Default) { app.field.start() } },
                             enabled = ui.ready && !busy,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = C.accent, contentColor = C.onAccent),
@@ -358,7 +362,11 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
     if (discard) {
         Confirm("Discard this count?", "Cows learnt during it stay in the herd.", "Discard", onDismiss = { discard = false }) {
             discard = false
-            app.field.discard()
+            stopping = true
+            scope.launch {
+                withContext(Dispatchers.Default) { app.field.discard() }
+                stopping = false
+            }
         }
     }
 }

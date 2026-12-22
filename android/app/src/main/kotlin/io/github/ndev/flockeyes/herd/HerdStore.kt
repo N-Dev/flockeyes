@@ -50,7 +50,7 @@ class HerdStore(private val app: App) : HerdListener {
                 c.lastSeen = r.lastSeen
                 c.seen = r.seen
                 cows[r.id] = c
-                if (db.hasThumb(r.id)) pictured.add(r.id)
+                if (r.pictured) pictured.add(r.id)
             }
             var old = 0
             for (v in db.views()) {
@@ -177,11 +177,11 @@ class HerdStore(private val app: App) : HerdListener {
         return b
     }
 
-    /** Makes this look the cow's picture. */
+    /** Makes this look the cow's picture. Reads and writes the database: call off the main thread. */
     fun usePicture(cow: Int, view: Long, aspect: Double) {
         val raw = db.crop(view)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: return
         db.setThumb(cow, jpeg(unsquash(raw, aspect, 256), 85))
-        pictured.add(cow)
+        synchronized(herd) { pictured.add(cow) }
         pictures.remove("cow:$cow")
         app.dataChanged()
     }

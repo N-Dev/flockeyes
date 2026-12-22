@@ -66,7 +66,14 @@ class Engine(private val app: App) {
     /** How the recognition model is fed and judged (models/cow-reid.json). */
     val reid: ReidConfig by lazy { ReidConfig.parse(app.assets.open("models/cow-reid.json").bufferedReader().use { it.readText() }) }
     val embedder: Embedder by lazy { Embedder(reid) }
-    private val nets = HashMap<Model, Pair<RunConfig, OrtNet>>()
+
+    /** A model's place: its own lock, so that loading one (seconds, on a slow phone) doesn't hold up another that's ready. */
+    private class Slot {
+        @Volatile
+        var loaded: Pair<RunConfig, OrtNet>? = null
+    }
+
+    private val slots = Model.entries.associateWith { Slot() }
 
     /** Problems worth showing, e.g. "NNAPI isn't available, using the CPU". */
     val notice = MutableStateFlow<String?>(null)
@@ -77,6 +84,13 @@ class Engine(private val app: App) {
 
     val cores: Int = Runtime.getRuntime().availableProcessors()
     val defaultThreads: Int = minOf(4, cores)
+
+    /**
+     * Looks are worked out while the cow finder is at work on the next frame. If both take every core they
+     * wait for each other and both take twice as long (measured), so looks keep to half the cores at most.
+     */
+    val mostLookThreads: Int = maxOf(1, cores / 2)
+    private val lookThreads: Int = maxOf(1, defaultThreads / 2)
 
     /**
      * How far a cow must stand out from the next most alike one, as a multiple of the model's measured
@@ -117,25 +131,52 @@ class Engine(private val app: App) {
      * the speed test finds out).
      */
     fun configFor(m: Model): RunConfig {
+        // Asked for every frame: worked out again only when a setting has changed.
+        val v = app.prefs.version.value
+        val c = configs
+        if (c != null && c.first == v) return c.second.getValue(m)
+        val fresh = Model.entries.associateWith { workOut(it) }
+        configs = v to fresh
+        return fresh.getValue(m)
+    }
+
+    @Volatile
+    private var configs: Pair<Int, Map<Model, RunConfig>>? = null
+
+    private fun workOut(m: Model): RunConfig {
         val p = app.prefs
-        val threads = if (p.threads > 0) p.threads else defaultThreads
+        val threads = if (p.threads > 0) p.threads else if (m == Model.REID) lookThreads else defaultThreads
         if (p.accel != "auto") {
             val a = runCatching { Accel.valueOf(p.accel) }.getOrDefault(Accel.CPU)
             return RunConfig(a, threads)
         }
-        return tunedConfigs()[m.key] ?: RunConfig(Accel.CPU, threads)
+        val tuned = tunedConfigs()[m.key] ?: return RunConfig(Accel.CPU, threads)
+        // Speed tests made before looks were kept to half the cores may have picked more.
+        return if (m == Model.REID) tuned.copy(threads = minOf(tuned.threads, mostLookThreads)) else tuned
+    }
+
+    /** The cow finder in use: as set, or on Auto the standard one unless this phone was found too slow for it. */
+    fun finder(): Model {
+        val p = app.prefs
+        return when (p.finderModel) {
+            "nano" -> Model.DET_NANO
+            "tiny" -> Model.DET_TINY
+            else -> if (p.lightForNow) Model.DET_NANO else Model.DET_TINY
+        }
     }
 
     fun options(cfg: RunConfig): OrtSession.SessionOptions {
         val o = OrtSession.SessionOptions()
         o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        // Threads with nothing to do sleep rather than spin: the finder and the recogniser run at the same
+        // time, and one spinning keeps the other from the cores (and warms the phone).
+        o.addConfigEntry("session.intra_op.allow_spinning", "0")
         when (cfg.accel) {
             Accel.CPU -> o.setIntraOpNumThreads(cfg.threads)
             Accel.XNNPACK -> {
-                // XNNPACK has its own thread pool; ONNX Runtime's is kept to one thread that doesn't spin.
+                // XNNPACK has its own thread pool; ONNX Runtime's is kept to one thread.
                 o.addXnnpack(mapOf("intra_op_num_threads" to cfg.threads.toString()))
                 o.setIntraOpNumThreads(1)
-                o.addConfigEntry("session.intra_op.allow_spinning", "0")
             }
             Accel.NNAPI -> {
                 o.addNnapi(EnumSet.of(NNAPIFlags.USE_FP16))
@@ -151,12 +192,14 @@ class Engine(private val app: App) {
     fun create(m: Model, cfg: RunConfig, bytes: ByteArray = modelBytes(m)): OrtNet = OrtNet(env, env.createSession(bytes, options(cfg)))
 
     /** The loaded model, loading it (a second or so) the first time or after the setup changed. */
-    @Synchronized
-    fun net(m: Model): OrtNet {
+    fun net(m: Model): OrtNet = slots.getValue(m).let { s -> synchronized(s) { load(m, s) } }
+
+    private fun load(m: Model, slot: Slot): OrtNet {
         val cfg = configFor(m)
-        val cur = nets[m]
+        val cur = slot.loaded
         if (cur != null) {
             if (cur.first == cfg) return cur.second
+            slot.loaded = null
             cur.second.close()
         }
         val bytes = modelBytes(m)
@@ -173,24 +216,26 @@ class Engine(private val app: App) {
             create(m, RunConfig(Accel.CPU, cfg.threads), bytes)
         }
         DebugLog.add("engine", "Loaded the ${m.label.lowercase()} (${m.key}) with ${cfg.label} in ${(System.nanoTime() - t0) / 1_000_000} ms")
-        nets[m] = cfg to net
+        slot.loaded = cfg to net
         return net
     }
 
-    @Synchronized
-    fun isLoaded(m: Model): Boolean = nets.containsKey(m)
+    fun isLoaded(m: Model): Boolean = slots.getValue(m).loaded != null
 
-    /** Frees models that aren't needed right now. */
-    @Synchronized
-    fun release(keep: Set<Model>) {
-        val drop = nets.keys.filter { it !in keep }
-        for (m in drop) nets.remove(m)?.second?.close()
-        if (drop.isNotEmpty()) DebugLog.add("engine", "Freed ${drop.joinToString { it.key }}")
+    /** Frees a model's memory (it's loaded again if it's wanted). */
+    fun release(m: Model) {
+        val s = slots.getValue(m)
+        synchronized(s) {
+            val cur = s.loaded ?: return
+            s.loaded = null
+            cur.second.close()
+            DebugLog.add("engine", "Freed the ${m.label.lowercase()}")
+        }
     }
 
     /** Loads the live models in the background at start-up. */
     fun warmUp() {
-        net(Model.DET_TINY)
+        net(finder())
         net(Model.REID)
     }
 }
@@ -235,7 +280,8 @@ class SpeedTest(private val app: App) {
     var cancelled = false
 
     fun configs(m: Model): List<RunConfig> {
-        val c = engine.cores
+        // Looks share the phone with the cow finder: see Engine.mostLookThreads.
+        val c = if (m == Model.REID) engine.mostLookThreads else engine.cores
         val threads = listOf(2, 4, 6, 8).filter { it <= c }.ifEmpty { listOf(1) }
         val cpu = threads.map { RunConfig(Accel.CPU, it) }
         return cpu + listOfNotNull(RunConfig(Accel.XNNPACK, minOf(4, c)), RunConfig(Accel.XNNPACK, minOf(6, c)).takeIf { c >= 6 }, RunConfig(Accel.NNAPI, minOf(4, c)))
@@ -312,6 +358,7 @@ class SpeedTest(private val app: App) {
         app.prefs.tuned = Json.write(best.map { (m, c) -> m.key to c.toString() }.toMap())
         app.prefs.accel = "auto"
         app.prefs.threads = 0
+        app.prefs.tryStandardAgain()
     }
 
     companion object {

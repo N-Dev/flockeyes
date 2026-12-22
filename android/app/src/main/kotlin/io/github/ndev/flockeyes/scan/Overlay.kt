@@ -5,13 +5,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -23,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +44,7 @@ import io.github.ndev.flockeyes.debug.DebugStrip
 import io.github.ndev.flockeyes.debug.enginesText
 import io.github.ndev.flockeyes.debug.rememberHealth
 import io.github.ndev.flockeyes.ui.C
+import io.github.ndev.flockeyes.ui.Pill
 import io.github.ndev.flockeyes.ui.corners
 import kotlin.math.min
 
@@ -247,6 +255,67 @@ fun ScanDebug(ui: ScanUi, modifier: Modifier = Modifier) {
         health?.let { add(it.text()) }
     }
     DebugStrip(lines, ui.times, modifier)
+}
+
+/**
+ * What a counting screen shows of the scanner: [ScanUi.still], so that the screen is drawn again only when a
+ * figure on it changes. What follows every frame (the boxes, the frame rate) is drawn by its own small
+ * parts, below.
+ */
+@Composable
+fun stillOf(live: State<ScanUi>): State<ScanUi> = remember(live) { derivedStateOf { live.value.still() } }
+
+/** The boxes over the picture, frame by frame. */
+@Composable
+fun LiveOverlay(
+    live: State<ScanUi>, aspect: Double, debug: Boolean, modifier: Modifier, roi: DoubleArray? = null, line: DoubleArray? = null,
+    editing: Boolean = false, dir1: String = "", dir2: String = "", topClear: Dp = 0.dp,
+) {
+    val ui = live.value
+    CowOverlay(ui.boxes, ui.raw, aspect, roi ?: ui.roi, debug, modifier, line, editing, dir1, dir2, ui.places, topClear)
+}
+
+/** "Counting · 12 fps", or what's wrong (`trouble`); tapped, how long things take. */
+@Composable
+fun StatusPill(live: State<ScanUi>, trouble: String?, onTap: (String) -> Unit) {
+    val text by remember(live, trouble) {
+        derivedStateOf {
+            val ui = live.value
+            trouble ?: if (!ui.ready) ui.status else "${if (ui.running) "Counting" else "Watching"} · ${fpsText(ui.fps)} fps" + (if (ui.waiting > 0) " · looking" else "")
+        }
+    }
+    val dot by remember(live, trouble) {
+        derivedStateOf { live.value.let { if (trouble != null || !it.ready) C.amber else if (it.running) C.red else C.accent } }
+    }
+    Pill(
+        text, dot = dot,
+        modifier = Modifier.clickable {
+            val ui = live.value
+            onTap(trouble ?: if (ui.ready) "${ui.model} cow finder ${ui.msFind.toInt()} ms a frame · a look at a cow ${ui.msLook.toInt()} ms" else ui.status)
+        },
+    )
+}
+
+/** Debug mode's readout, frame by frame. */
+@Composable
+fun LiveDebug(live: State<ScanUi>, modifier: Modifier = Modifier) = ScanDebug(live.value, modifier)
+
+/** Over the picture when there is none, or when nothing is being found in it: what's wrong, and what to do. */
+@Composable
+fun Trouble(camera: String?, ui: ScanUi, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    if (camera == null && !ui.failed) return
+    Column(
+        modifier.padding(24.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xE6141A12)).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(camera ?: ui.status, color = C.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(
+            (if (ui.running) "Cows aren’t being counted. " else "") +
+                (if (camera != null) "Close anything else that uses the camera, then try again." else "It keeps trying. If this stays, restart the phone. The debug log in Settings says more."),
+            color = C.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
+        )
+        if (camera != null) OutlinedButton(onClick = onRetry, modifier = Modifier.padding(top = 10.dp)) { Text("Try again") }
+    }
 }
 
 fun fpsText(v: Double) = if (v < 10) "%.1f".format(v) else "%.0f".format(v)

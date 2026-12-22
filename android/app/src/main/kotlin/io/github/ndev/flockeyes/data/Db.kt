@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.os.Build
 import io.github.ndev.flockeyes.core.count.Sighting
 import io.github.ndev.flockeyes.core.report.CountInfo
 import io.github.ndev.flockeyes.core.report.Spot
@@ -11,7 +12,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** A cow as saved (its picture is read separately, when it's shown). */
-class CowRow(val id: Int, val name: String, val tag: String, val note: String, val created: Long, val lastSeen: Long, val seen: Int)
+class CowRow(val id: Int, val name: String, val tag: String, val note: String, val created: Long, val lastSeen: Long, val seen: Int, val pictured: Boolean)
 
 /** A saved look of a cow: what the recognition model made of it, and the picture it was made from. */
 class ViewRow(val id: Long, val cow: Int, val emb: FloatArray?, val crop: ByteArray?, val aspect: Double, val quality: Double, val added: Long, val model: String)
@@ -24,6 +25,11 @@ class SightingRow(val t: Long, val cow: Int?, val dir: Int, val score: Double, v
  * the counts with who was counted. No video.
  */
 class Db(context: Context, name: String = NAME) : SQLiteOpenHelper(context, name, null, 2) {
+    init {
+        // Before Android 9 every save waited twice for the phone's storage, and the camera with it.
+        if (Build.VERSION.SDK_INT < 28) setWriteAheadLoggingEnabled(true)
+    }
+
     // Every method holds this object's lock. A restore (see Backup) closes the database and puts another
     // file in its place while holding it, so nothing can read or write, or open the old file again,
     // half-way through.
@@ -71,10 +77,10 @@ class Db(context: Context, name: String = NAME) : SQLiteOpenHelper(context, name
     // ---------------------------------------------------------------- the herd
     @Synchronized
     fun cows(): List<CowRow> =
-        readableDatabase.rawQuery("SELECT id, name, tag, note, created, last_seen, seen FROM cows ORDER BY id", null).use { c ->
+        readableDatabase.rawQuery("SELECT id, name, tag, note, created, last_seen, seen, thumb IS NOT NULL FROM cows ORDER BY id", null).use { c ->
             val out = ArrayList<CowRow>()
             while (c.moveToNext()) {
-                out.add(CowRow(c.getInt(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: "", c.getLong(4), c.getLong(5), c.getInt(6)))
+                out.add(CowRow(c.getInt(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: "", c.getLong(4), c.getLong(5), c.getInt(6), c.getInt(7) == 1))
             }
             out
         }
@@ -105,10 +111,6 @@ class Db(context: Context, name: String = NAME) : SQLiteOpenHelper(context, name
     @Synchronized
     fun thumb(id: Int): ByteArray? =
         readableDatabase.rawQuery("SELECT thumb FROM cows WHERE id = ?", arrayOf(id.toString())).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
-
-    @Synchronized
-    fun hasThumb(id: Int): Boolean =
-        readableDatabase.rawQuery("SELECT thumb IS NOT NULL FROM cows WHERE id = ?", arrayOf(id.toString())).use { c -> c.moveToFirst() && c.getInt(0) == 1 }
 
     @Synchronized
     fun deleteCow(id: Int) {

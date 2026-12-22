@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ndev.flockeyes.App
+import io.github.ndev.flockeyes.core.herd.Alike
 import io.github.ndev.flockeyes.core.herd.HerdCheck
 import io.github.ndev.flockeyes.core.report.CowInfo
 import io.github.ndev.flockeyes.core.report.Csv
@@ -77,6 +79,9 @@ import io.github.ndev.flockeyes.ui.cows
 import io.github.ndev.flockeyes.ui.dayLabel
 import io.github.ndev.flockeyes.ui.whenLabel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /** A cow in the list. */
@@ -87,6 +92,34 @@ private class Double2(val a: Int, val b: Int, val labelA: String, val labelB: St
 
 private fun herdItems(app: App): List<Item> = synchronized(app.herd) {
     app.herd.cows.map { Item(it.id, it.label, it.name, it.tag, it.lastSeen, it.seen, it.views.size) }
+}
+
+/**
+ * Pairs of cows alike enough to be one learnt twice. Every pair is compared, which takes seconds with a big
+ * herd on a slow phone: off the main thread, without keeping the herd from a count that's running, and
+ * only once changes have stopped coming.
+ */
+private suspend fun findDoubles(app: App, match: Double): List<Alike> = withContext(Dispatchers.Default) {
+    delay(300)
+    val found = HerdCheck.duplicates(HerdCheck.looks(app.herd), match, go = { isActive })
+    ensureActive()
+    found
+}
+
+/**
+ * A text field for something saved. When what's saved changes under it (the cow was merged with one that
+ * had a name) the field follows, unless something else has been typed in it: otherwise its old text would
+ * be saved over the new.
+ */
+@Composable
+private fun rememberField(id: Int, saved: String): MutableState<String> {
+    val field = rememberSaveable(id) { mutableStateOf(saved) }
+    var was by rememberSaveable(id) { mutableStateOf(saved) }
+    LaunchedEffect(id, saved) {
+        if (field.value.trim() == was) field.value = saved
+        was = saved
+    }
+    return field
 }
 
 /** A cow's picture (or a plain square while there isn't one). */
@@ -140,7 +173,7 @@ fun HerdScreen() {
     val match = remember(data) { app.engine.bars().twin }
     // Cows that look alike enough to be one cow learnt twice (worked out off the main thread).
     val doubles by produceState(0, data, match) {
-        value = withContext(Dispatchers.Default) { synchronized(app.herd) { HerdCheck.duplicates(app.herd, match).size } }
+        value = findDoubles(app, match).size
     }
     val shown = remember(list, query, sort) {
         val q = query.trim().lowercase()
@@ -242,9 +275,9 @@ private fun CowScreen(id: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
     val item = cow.first
     val note0 = cow.second.first
     val created = cow.second.second
-    var name by rememberSaveable(id) { mutableStateOf(item.name) }
-    var tag by rememberSaveable(id) { mutableStateOf(item.tag) }
-    var note by rememberSaveable(id) { mutableStateOf(note0) }
+    var name by rememberField(id, item.name)
+    var tag by rememberField(id, item.tag)
+    var note by rememberField(id, note0)
     var confirmDelete by remember { mutableStateOf(false) }
     var mergeWith by remember { mutableStateOf<Int?>(null) }
     var look by remember { mutableStateOf<ViewRow?>(null) }
@@ -254,6 +287,7 @@ private fun CowScreen(id: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
     }
     val alike by produceState(emptyList<Double2>(), id, data) {
         value = withContext(Dispatchers.Default) {
+            delay(150)
             synchronized(app.herd) {
                 val c = app.herd[id]
                 if (c == null) emptyList() else HerdCheck.nearest(app.herd, c, 4).map { Double2(c.id, it.b.id, c.label, it.b.label, it.score) }
@@ -366,7 +400,7 @@ private fun CowScreen(id: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
                     TextButton(onClick = {
-                        app.store.usePicture(id, v.id, v.aspect)
+                        app.io.execute { runCatching { app.store.usePicture(id, v.id, v.aspect) } }
                         look = null
                     }) { Text("Use as its picture", color = C.accent) }
                     TextButton(onClick = {
@@ -423,9 +457,7 @@ private fun DoublesScreen(onClose: () -> Unit, onOpen: (Int) -> Unit) {
     var different by remember { mutableStateOf(listOf<String>()) }
     var merge by remember { mutableStateOf<Double2?>(null) }
     val pairs by produceState<List<Double2>?>(null, data, match) {
-        value = withContext(Dispatchers.Default) {
-            synchronized(app.herd) { HerdCheck.duplicates(app.herd, match).map { Double2(it.a.id, it.b.id, it.a.label, it.b.label, it.score) } }
-        }
+        value = findDoubles(app, match).map { Double2(it.a.id, it.b.id, it.a.label, it.b.label, it.score) }
     }
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().statusBarsPadding()) {

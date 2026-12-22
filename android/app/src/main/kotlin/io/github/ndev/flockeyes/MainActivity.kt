@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -78,7 +79,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleShare(intent)
+        // Only when the app is opened with it: Android hands the same video over again when it puts the
+        // screen back together, or when the app is opened from the list of recent ones.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleShare(intent)
         setContent { FlockEyesTheme { FlockEyesApp() } }
     }
 
@@ -96,7 +99,14 @@ class MainActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(Intent.EXTRA_STREAM)
         }
-        if (uri != null) App.instance.openVideo.value = uri
+        if (uri == null) return
+        val app = App.instance
+        // The video would take the camera and the AI from a count that's running.
+        if (app.field.counting.value || app.gate.counting.value) {
+            Toast.makeText(this, "A count is running. Finish it, then share the video again.", Toast.LENGTH_LONG).show()
+            return
+        }
+        app.openVideo.value = uri
     }
 }
 
@@ -107,8 +117,8 @@ enum class Tab(val label: String) { FIELD("Field"), GATE("Gate"), HERD("Herd"), 
 fun FlockEyesApp() {
     val app = App.instance
     var tab by rememberSaveable { mutableStateOf(Tab.FIELD) }
-    val field by app.field.ui.collectAsState()
-    val gate by app.gate.ui.collectAsState()
+    val field by app.field.counting.collectAsState()
+    val gate by app.gate.counting.collectAsState()
     val video by app.openVideo.collectAsState()
     val openCount by app.openCount.collectAsState()
     val openCow by app.openCow.collectAsState()
@@ -117,7 +127,7 @@ fun FlockEyesApp() {
     LaunchedEffect(openCount) { if (openCount != null) tab = Tab.HISTORY }
     LaunchedEffect(openCow) { if (openCow != null) tab = Tab.HERD }
     // While counting, the counting screen has the whole screen (and the tabs can't stop it by accident).
-    val fullScreen = (tab == Tab.FIELD && field.running) || (tab == Tab.GATE && gate.running)
+    val fullScreen = (tab == Tab.FIELD && field) || (tab == Tab.GATE && gate)
 
     // Which way round: as chosen (turn with the phone, portrait or landscape); the Gate tab keeps to the
     // way round its line was set up, as it only fits the picture that way.

@@ -68,6 +68,7 @@ import io.github.ndev.flockeyes.ui.cows
 import io.github.ndev.flockeyes.ui.whenLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -125,7 +126,7 @@ class VideoCountJob(private val app: App, private val uri: Uri, private val info
         var shownAt = 0L
         DebugLog.add("video", "Counting a video: ${info.width}x${info.height}, ${info.durationMs / 1000} s, ${model.key}")
         scan.start(gate = false)
-        VideoDecoder(app, uri).frames(maxSide = 1920, stepMs = 125.0) { bmp, t ->
+        VideoDecoder(app, uri).frames(maxSide = 1920, stepMs = 125.0, stop = { cancelled }) { bmp, t ->
             if (cancelled) return@frames false
             val f = frame?.also { it.bitmap = bmp } ?: BitmapFrame(bmp).also { frame = it }
             val now = start + t.toLong()
@@ -192,7 +193,17 @@ fun VideoCountScreen(uri: Uri, onClose: () -> Unit) {
             runCatching {
                 val d = VideoDecoder(context.applicationContext, uri)
                 val info = d.info()
-                Loaded(info, d.still(1280) ?: throw IllegalStateException("no frames could be read"))
+                val still = {
+                    d.still(1280, stop = { !isActive })
+                }
+                val first = try {
+                    still()
+                } catch (e: DecoderStalled) {
+                    // Decoders get stuck now and then; a fresh one mostly works.
+                    DebugLog.error("video", "The video decoder got stuck: trying once more", e)
+                    still()
+                }
+                Loaded(info, first ?: throw IllegalStateException("no frames could be read"))
             }
         }
         r.onSuccess { loaded = it }.onFailure { failure = "That video can’t be read here (${it.message ?: it.javaClass.simpleName})." }

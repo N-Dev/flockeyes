@@ -45,9 +45,7 @@ class Tuning(
         for (i in 0 until d) out[i] = emb[i] - mean[i]
         for (k in basis.indices) {
             val v = basis[k]
-            var a = 0f
-            for (i in 0 until d) a += out[i] * v[i]
-            val g = a * gains[k]
+            val g = dot(out, v).toFloat() * gains[k]
             for (i in 0 until d) out[i] += g * v[i]
         }
         return normalize(out)

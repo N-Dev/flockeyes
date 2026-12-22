@@ -14,6 +14,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import android.database.sqlite.SQLiteDatabase
 import io.github.ndev.flockeyes.core.report.Spot
+import io.github.ndev.flockeyes.ai.Accel
+import io.github.ndev.flockeyes.ai.Model
+import io.github.ndev.flockeyes.ai.RunConfig
+import io.github.ndev.flockeyes.data.Backup
 import io.github.ndev.flockeyes.data.Db
 import java.util.Random
 
@@ -87,6 +91,68 @@ class AppLogicTest {
         } finally {
             p.strictness = keep.first
             p.gapOverride = keep.second
+        }
+    }
+
+    @Test
+    fun autoMovesToTheLightFinderAndBack() {
+        val p = app.prefs
+        val keep = p.finderModel
+        try {
+            p.finderModel = "auto"
+            p.tryStandardAgain()
+            assertEquals(Model.DET_TINY, app.engine.finder())
+            p.standardIsTooSlow()
+            assertEquals("a phone too slow for the standard one", Model.DET_NANO, app.engine.finder())
+            assertTrue("isn't carried to another phone", "light_since" !in p.export())
+            p.finderModel = "nano"
+            p.tryStandardAgain()
+            assertEquals(Model.DET_NANO, app.engine.finder())
+            p.finderModel = "auto"
+            assertEquals("Auto, chosen again, begins with the standard one", Model.DET_TINY, app.engine.finder())
+        } finally {
+            p.tryStandardAgain()
+            p.finderModel = keep
+        }
+    }
+
+    @Test
+    fun looksKeepToHalfTheCores() {
+        val p = app.prefs
+        val keep = Triple(p.accel, p.threads, p.tuned)
+        try {
+            p.accel = "auto"
+            p.threads = 0
+            p.tuned = ""
+            val half = maxOf(1, app.engine.cores / 2)
+            assertTrue(app.engine.configFor(Model.REID).threads <= half)
+            // A speed test from before this picked every core.
+            p.tuned = """{"reid":"XNNPACK:64","detTiny":"CPU:3"}"""
+            assertEquals(RunConfig(Accel.XNNPACK, half), app.engine.configFor(Model.REID))
+            assertEquals("the finder's pick is kept", RunConfig(Accel.CPU, 3), app.engine.configFor(Model.DET_TINY))
+        } finally {
+            p.accel = keep.first
+            p.threads = keep.second
+            p.tuned = keep.third
+        }
+    }
+
+    /** The phone went off half-way through a restore: what was there before is put back. */
+    @Test
+    fun aRestoreCutShortIsUndone() {
+        val db = java.io.File(app.cacheDir, "cut-short.db")
+        val before = java.io.File(db.path + ".before")
+        try {
+            db.writeText("half of the backup")
+            Backup.recover(db)
+            assertEquals("nothing was cut short", "half of the backup", db.readText())
+            before.writeText("the herd as it was")
+            Backup.recover(db)
+            assertEquals("the herd as it was", db.readText())
+            assertTrue(!before.exists())
+        } finally {
+            db.delete()
+            before.delete()
         }
     }
 
