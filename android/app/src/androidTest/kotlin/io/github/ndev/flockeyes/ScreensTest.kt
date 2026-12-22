@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import io.github.ndev.flockeyes.core.count.Gate
@@ -577,7 +578,6 @@ class ScreensTest {
         InstrumentationRegistry.getInstrumentation().context.assets.open("clips/heap.mp4").use { src -> file.outputStream().use { src.copyTo(it) } }
         val share = Intent(app, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, android.net.Uri.fromFile(file))
         fun hand() = compose.activityRule.scenario.onActivity {
-            it.intent = share
             InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, share)
         }
         try {
@@ -591,10 +591,16 @@ class ScreensTest {
             waitForText("Count the cows")
             app.openVideo.value = null
             compose.waitForIdle()
-            // Android puts the screen back together (the phone was turned, memory ran short) with the same intent.
-            compose.activityRule.scenario.recreate()
-            compose.waitForIdle()
-            assertNull("not opened again", app.openVideo.value)
+            // The app is opened by the share itself; later Android puts the screen back together (memory ran
+            // short, say) with the same intent.
+            ActivityScenario.launch<MainActivity>(share).use { shared ->
+                compose.waitUntil(20_000) { app.openVideo.value != null }
+                app.openVideo.value = null
+                compose.waitForIdle()
+                shared.recreate()
+                compose.waitForIdle()
+                assertNull("not opened again", app.openVideo.value)
+            }
         } finally {
             if (app.gate.counting.value) app.gate.discard()
             app.openVideo.value = null
