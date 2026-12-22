@@ -65,10 +65,15 @@ object Gate {
             y1 = min(1.0, cy + 0.35)
         } else {
             val cx = (line[0] + line[2]) / 2
-            x0 = max(0.0, cx - 0.5)
-            x1 = min(1.0, cx + 0.5)
             y0 = max(0.0, min(line[1], line[3]) - 0.25)
             y1 = min(1.0, max(line[1], line[3]) + 0.05)
+            // No wider than it is tall: the finder looks at a square, so in a wide picture taken whole the
+            // cows come out small, and in a bunch it then boxes one as two halves, each counted as it
+            // crosses. But at least half the picture, so a cow is followed a while before it gets there.
+            val half = ((y1 - y0) * aspect / 2).coerceIn(0.25, 0.5)
+            // A slanted line: room beside both its ends too.
+            x0 = max(0.0, min(cx - half, min(line[0], line[2]) - 0.2))
+            x1 = min(1.0, max(cx + half, max(line[0], line[2]) + 0.2))
         }
         return doubleArrayOf(x0, y0, max(0.2, x1 - x0), max(0.2, y1 - y0))
     }
