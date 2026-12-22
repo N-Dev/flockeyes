@@ -258,7 +258,7 @@ class Scanner(private val app: App, val gate: Boolean) : FrameSink {
         val net = app.engine.net(model)
         val f = frame?.also { it.bitmap = bitmap } ?: BitmapFrame(bitmap).also { frame = it }
         val rois = if (gate) listOf(scan.region ?: doubleArrayOf(0.0, 0.0, 1.0, 1.0)) else CowDetector.tiles(a, p.far)
-        val res = detector.detect(f, net, rois, FINDER_CONF[p.sensitivity] ?: 0.3, p.lookalikes)
+        val res = detector.detect(f, net, rois, FINDER_CONF[p.sensitivity] ?: 0.3, p.lookalikes, apart = !gate)
         // The recognition model takes one look at a time: don't queue more than it can soon get through.
         val budget = (3 - waiting.get()).coerceIn(0, 2)
         // A field count keeps each cow's place as the phone pans: for that it must know the zoom.

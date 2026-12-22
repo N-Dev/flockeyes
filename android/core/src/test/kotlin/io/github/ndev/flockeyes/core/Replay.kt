@@ -62,7 +62,7 @@ class Replay(
         val aspect = img.height.toDouble() / img.width
         if (gate != null && scan.region == null) scan.region = Gate.region(gate, aspect)
         val rois = scan.region?.let { listOf(it) } ?: CowDetector.tiles(aspect, far)
-        val res = detector.detect(f, finder, rois, 0.3)
+        val res = detector.detect(f, finder, rois, 0.3, apart = gate == null)
         val out = scan.frame(res.dets, f, t, now, budget = 6)
         for (lk in out.looks) {
             val emb = embedder.embed(reid, lk.px)

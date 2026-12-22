@@ -49,9 +49,23 @@ gives each its own box too. It used to throw away any box lying mostly inside an
 extra box it puts on a cow's head or rump), and so lost the cow. Now a box big enough to be a cow by
 itself (0.4 of the other's area) stays. Before and after, in the table above: `rade_c02` 8 → 11,
 `appleton23` 16 → 18, `appleton24` 10 → 11, `rockhill25` 7 → 8 and `rade_g05` (two cows, one grazing
-behind the other) 1 → 2; every other clip counted the same, and none went over what can be seen. With
-"Far away" on, the old rule still applies (a cow across the join of the two halves is boxed in pieces,
-and keeping them overcounts), so its counts are as before.
+behind the other) 1 → 2. None of these goes over the count by eye. Of the other seventeen clips held
+still, sixteen counted the same and `montbeliardes`, which has no count by eye, went 11 → 12. Where it was
+tried from 0.3 to 0.5, `rade_c02`, `appleton24` and `rade_g05` came out the same; the gain in `rockhill25`
+is there only at 0.4, and `appleton23` is 17 or 18.
+
+It costs something: now and then one cow keeps two boxes (seen in `saskatchewan`: a cow and its own back
+half). Among the panned and carried clips, `aberfeldy` 9 → 10, `bederwitz` 19 → 20, `saskatchewan` 22 → 24 and
+`troupeau` 32 → 33 went up, and `wendell06` 17 → 16 went down. With other settings the gains are smaller and
+some counts go over:
+
+| Setting | Closer to the count by eye | Over it |
+|---|---|---|
+| Light finder | `rade_c02` 8 → 9, `appleton23` 9 → 10, `rade_g05` 1 → 2, `wendell05` 16 → 17 | `rockhill22` 7 → 8 (7), `rockhill25` 9 → 10 (7 or 8), `rade_g01` 6 → 8 (about 7) |
+| High sensitivity | `rade_c02` 8 → 11, `appleton24` 10 → 11, `rade_g05` 1 → 2, `rade_g01` 5 → 6, `wendell05` 20 → 21 | `appleton23` 17 → 19 (17 or 18), `aberfeldy` 9 → 12 (6) |
+
+The old rule still applies with "Far away" on (a cow across the join of the two halves is boxed in pieces,
+and keeping them overcounts), so those counts are as before, and at a gate (below).
 
 ## Panned
 
@@ -100,11 +114,19 @@ video's own camera was fixed and the background in view (the yard, `rockhill24`,
 
 | Clip | What happens in it | By eye | App |
 |---|---|---|---|
-| `aberfeldy` | filmed while walking along a road towards the cattle, which end up seen through a fence | 6 | 9 |
+| `aberfeldy` | filmed while walking along a road towards the cattle, which end up seen through a fence | 6 | 10 |
 | `bexhill` | from a drone flying over a herd, part of which runs from it | about 30 | 30 |
 
 The drone's count is no better than luck: cattle running, seen from something flying, are neither what
 the app is for nor what one clip can show.
+
+## At a gate
+
+One clip shows what a gate count is for: `troupeau`, a herd walked down a road past the camera. With a line
+down the middle of the picture, **27 cows cross it by eye and the app counts 33**. Some of the extra are the
+camera's doing: it swings away and back early on, and cows cross the line twice. Others are one cow with two
+boxes, each counted as it crosses. Keeping cows side by side apart (above) made that worse, 38, so a gate
+count doesn't do it. (Version 1.0.9 did.)
 
 ## Trying it on other footage
 
