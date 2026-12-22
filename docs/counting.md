@@ -122,11 +122,32 @@ the app is for nor what one clip can show.
 
 ## At a gate
 
-One clip shows what a gate count is for: `troupeau`, a herd walked down a road past the camera. With a line
-down the middle of the picture, **27 cows cross it by eye and the app counts 33**. Some of the extra are the
-camera's doing: it swings away and back early on, and cows cross the line twice. Others are one cow with two
-boxes, each counted as it crosses. Keeping cows side by side apart (above) made that worse, 38, so a gate
-count doesn't do it. (Version 1.0.9 did.)
+Two clips show a herd walked past a camera: `troupeau` (down a road, two and three abreast) and
+`montbeliardes` (into a lane, half hiding each other). With an upright line down the middle:
+
+| Clip | By eye | App | Before |
+|---|---|---|---|
+| `troupeau` | 27 | 27 | 33 |
+| `troupeau`, after the camera has swung away and back | 20 | 19 | 24 |
+| `montbeliardes` | 8 | 9 | 7 |
+
+The 27 is partly luck: 25 cows are counted once, two hidden behind others are missed, one is counted again
+when the camera swings away and back, and another's face is counted as a cow going the other way.
+
+Over 19 counts of these two (the line in different places, the light finder, high sensitivity, half the
+frames), 297 crossings by eye, the counts that were too high were 16 over in all and those too low 3 short;
+before, 48 over and 7 short. It's least sure with the light finder: up to 4 over in 20.
+
+What changed is the part of the picture the cow finder is given. It looks at a square, so a wide picture
+taken whole reached it with the cows small, and in a bunch it boxed one cow as two halves, each counted as it
+crossed. Now, for an upright line, it's given a square round the line, which shows it each cow up to 1.8
+times bigger. Of the widths tried, from half the picture to all of it, the errors fell as the area narrowed
+to about a square, and no further. A phone held upright, or a line across the picture for cows walking
+towards the camera, is as before, and hasn't been measured.
+
+Holding side-by-side cows apart (above) isn't done at a gate: it leaves two boxes on one cow now and then,
+and made `troupeau` 38 in version 1.0.9. Also tried and left out: not counting a box that lies over a cow
+already counted, which lost about as many cows behind others as it saved.
 
 ## Trying it on other footage
 

@@ -819,6 +819,23 @@ class ScanLogicTest {
         assertEquals(if (below2.first > 0) 1 else -1, Gate.sideOfDirection1(flipped, a))
     }
 
+    @Test
+    fun theAreaRoundAnUprightLineIsSquareSoCowsLookBig() {
+        // A phone on its side: as wide as it is tall in pixels, not the whole width.
+        val wide = Gate.region(Gate.default(), 9.0 / 16)
+        assertEquals(wide[3] * 9, wide[2] * 16, 1e-9)
+        assertEquals(0.5, wide[0] + wide[2] / 2, 1e-9, "the line is in its middle")
+        // Held upright the picture is narrower than it is tall: all of its width.
+        val tall = Gate.region(Gate.default(), 16.0 / 9)
+        assertEquals(1.0, tall[2], 1e-9)
+        // A short line still leaves room to follow a cow up to it.
+        val short = Gate.region(doubleArrayOf(0.5, 0.7, 0.5, 0.8), 9.0 / 16)
+        assertEquals(0.5, short[2], 1e-9)
+        // So does a slanted one, at both its ends.
+        val slant = Gate.region(doubleArrayOf(0.3, 0.05, 0.7, 0.95), 9.0 / 16)
+        assertTrue(slant[0] <= 0.1 + 1e-9 && slant[0] + slant[2] >= 0.9 - 1e-9)
+    }
+
     // ---------------------------------------------------------------- herd
 
     @Test
