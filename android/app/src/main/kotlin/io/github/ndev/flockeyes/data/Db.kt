@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import io.github.ndev.flockeyes.core.count.Sighting
 import io.github.ndev.flockeyes.core.report.CountInfo
+import io.github.ndev.flockeyes.core.report.Spot
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -22,7 +23,7 @@ class SightingRow(val t: Long, val cow: Int?, val dir: Int, val score: Double, v
  * Everything the app keeps, on the phone only: the herd (each cow with a few small pictures of it), and
  * the counts with who was counted. No video.
  */
-class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
+class Db(context: Context, name: String = NAME) : SQLiteOpenHelper(context, name, null, 2) {
     // Every method holds this object's lock. A restore (see Backup) closes the database and puts another
     // file in its place while holding it, so nothing can read or write, or open the old file again,
     // half-way through.
@@ -41,14 +42,18 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
         db.execSQL("CREATE INDEX views_cow ON views(cow)")
         db.execSQL(
             "CREATE TABLE counts (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, name TEXT, started INTEGER, ended INTEGER, source TEXT, " +
-                "cows INTEGER, peak INTEGER, unknown INTEGER, fresh INTEGER, herd INTEGER, dir1 TEXT, dir2 TEXT, n1 INTEGER, n2 INTEGER, note TEXT, model TEXT)",
+                "cows INTEGER, peak INTEGER, unknown INTEGER, fresh INTEGER, herd INTEGER, dir1 TEXT, dir2 TEXT, n1 INTEGER, n2 INTEGER, note TEXT, model TEXT, " +
+                "lat REAL, lon REAL, accuracy REAL)",
         )
         db.execSQL("CREATE TABLE sightings (id INTEGER PRIMARY KEY AUTOINCREMENT, session INTEGER, cow INTEGER, t INTEGER, dir INTEGER, score REAL, fresh INTEGER)")
         db.execSQL("CREATE INDEX sightings_session ON sightings(session)")
         db.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // 2: where a count was made. (A backup from before is brought up to date the same way when it's opened.)
+        if (oldVersion < 2) for (c in listOf("lat", "lon", "accuracy")) db.execSQL("ALTER TABLE counts ADD COLUMN $c REAL")
+    }
 
     // ---------------------------------------------------------------- meta
     @Synchronized
@@ -234,6 +239,25 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
         writableDatabase.update("counts", v, "id = ?", arrayOf(id.toString()))
     }
 
+    /**
+     * Where a count was made, or null to forget it. A place can be found a while after the count ended, and
+     * a backup may have been restored meanwhile: `started` makes sure it's still the same count.
+     */
+    @Synchronized
+    fun setSpot(id: Long, started: Long, spot: Spot?) {
+        val v = ContentValues()
+        v.put("lat", spot?.lat)
+        v.put("lon", spot?.lon)
+        v.put("accuracy", spot?.accuracy)
+        writableDatabase.update("counts", v, "id = ? AND started = ?", arrayOf(id.toString(), started.toString()))
+    }
+
+    /** Forgets where every count was made. */
+    @Synchronized
+    fun clearSpots() {
+        writableDatabase.execSQL("UPDATE counts SET lat = NULL, lon = NULL, accuracy = NULL")
+    }
+
     @Synchronized
     fun addSightings(count: Long, list: List<Sighting>) {
         if (list.isEmpty()) return
@@ -259,7 +283,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
     @Synchronized
     fun counts(): List<CountInfo> =
         readableDatabase.rawQuery(
-            "SELECT id, kind, name, started, ended, source, cows, peak, unknown, fresh, herd, dir1, dir2, n1, n2, note FROM counts ORDER BY started DESC",
+            "SELECT id, kind, name, started, ended, source, cows, peak, unknown, fresh, herd, dir1, dir2, n1, n2, note, lat, lon, accuracy FROM counts ORDER BY started DESC",
             null,
         ).use { c ->
             val out = ArrayList<CountInfo>()
@@ -269,6 +293,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, 1) {
                         c.getLong(0), c.getString(1) ?: "field", c.getString(2) ?: "", c.getLong(3), c.getLong(4), c.getString(5) ?: "live",
                         c.getInt(6), c.getInt(7), c.getInt(8), c.getInt(9), c.getInt(10), c.getString(11) ?: "", c.getString(12) ?: "",
                         c.getInt(13), c.getInt(14), c.getString(15) ?: "",
+                        if (c.isNull(16) || c.isNull(17)) null else Spot(c.getDouble(16), c.getDouble(17), c.getDouble(18)),
                     ),
                 )
             }

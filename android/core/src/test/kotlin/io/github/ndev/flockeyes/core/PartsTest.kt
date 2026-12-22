@@ -8,7 +8,9 @@ import io.github.ndev.flockeyes.core.net.Tensor
 import io.github.ndev.flockeyes.core.report.CountInfo
 import io.github.ndev.flockeyes.core.report.CowInfo
 import io.github.ndev.flockeyes.core.report.Csv
+import io.github.ndev.flockeyes.core.report.BestSpot
 import io.github.ndev.flockeyes.core.report.SightingInfo
+import io.github.ndev.flockeyes.core.report.Spot
 import io.github.ndev.flockeyes.core.reid.ReidConfig
 import io.github.ndev.flockeyes.core.reid.Tuning
 import io.github.ndev.flockeyes.core.reid.dot
@@ -154,14 +156,33 @@ class PartsTest {
     }
 
     @Test
+    fun theBestPositionIsKeptForACount() {
+        val b = BestSpot()
+        assertTrue(!b.offer(53.5, -7.3, 5.0, 10 * 60_000), "from ten minutes ago: it may be the last field")
+        assertTrue(!b.offer(Double.NaN, -7.3, 5.0, 0) && !b.offer(53.5, -190.0, 5.0, 0) && !b.offer(53.5, -7.3, 0.0, 0))
+        assertNull(b.best)
+        assertTrue(b.offer(53.50, -7.30, 1800.0, 500))
+        assertTrue(!b.done, "rough: worth waiting for better")
+        assertTrue(!b.offer(53.60, -7.40, 2000.0, 0), "a worse one doesn't replace it")
+        assertEquals(53.50, b.best!!.lat)
+        assertTrue(b.offer(53.52631, -7.33900, 12.0, 0))
+        assertTrue(b.done)
+        assertEquals("53.52631° N, 7.33900° W", b.best!!.text())
+        assertEquals("within about 12 m", b.best!!.accuracyText())
+        assertEquals("53.526310,-7.339000", b.best!!.query())
+        assertEquals("33.86880° S, 151.20930° E", Spot(-33.8688, 151.2093, 1800.0).text())
+        assertEquals("within about 1.8 km", Spot(-33.8688, 151.2093, 1800.0).accuracyText())
+    }
+
+    @Test
     fun exportsOpenInASpreadsheet() {
         val utc = ZoneId.of("UTC")
         val field = CountInfo(1, "field", "Top field, by the \"oak\"", 1_700_000_000_000, 1_700_000_090_000, "live", 23, 21, 1, 2, 40)
-        val gate = CountInfo(2, "gate", "Parlour", 1_700_003_600_000, 1_700_007_200_000, "live", 30, 0, 0, 0, 40, "Out to the field", "Back in", 28, 2)
+        val gate = CountInfo(2, "gate", "Parlour", 1_700_003_600_000, 1_700_007_200_000, "live", 30, 0, 0, 0, 40, "Out to the field", "Back in", 28, 2, spot = Spot(53.526312, -7.3390004, 11.6))
         val csv = Csv.counts(listOf(field, gate), utc).split("\r\n")
-        assertEquals("count,type,name,started,ended,from,cows,most_in_view,unrecognised,new_cows,herd_size,direction_1,went_1,direction_2,went_2,note", csv[0])
-        assertEquals("1,field,\"Top field, by the \"\"oak\"\"\",2023-11-14 22:13:20,2023-11-14 22:14:50,live,23,21,1,2,40,,,,,", csv[1])
-        assertEquals("2,gate,Parlour,2023-11-14 23:13:20,2023-11-15 00:13:20,live,30,,0,0,40,Out to the field,28,Back in,2,", csv[2])
+        assertEquals("count,type,name,started,ended,from,cows,most_in_view,unrecognised,new_cows,herd_size,direction_1,went_1,direction_2,went_2,note,latitude,longitude,accuracy_m", csv[0])
+        assertEquals("1,field,\"Top field, by the \"\"oak\"\"\",2023-11-14 22:13:20,2023-11-14 22:14:50,live,23,21,1,2,40,,,,,,,,", csv[1])
+        assertEquals("2,gate,Parlour,2023-11-14 23:13:20,2023-11-15 00:13:20,live,30,,0,0,40,Out to the field,28,Back in,2,,53.526312,-7.339000,12", csv[2])
         val rows = Csv.sightings(
             gate,
             listOf(SightingInfo(1_700_003_700_000, 7, "Daisy", "IE 1234", 1, 0.8349, true), SightingInfo(1_700_003_800_000, null, "", "", 2, 0.0, false)),

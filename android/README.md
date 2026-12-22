@@ -12,7 +12,7 @@ versions install over the old one and keep the herd, counts and settings. Androi
 | **Field** | A field count: tap Start, stand in one spot and pan slowly across the field. Each cow is counted once by where it stands, however often the phone passes over it. Each cow standing clear of the others is named if the app knows it, or learnt if it doesn't, and is then counted once wherever it wanders. Shows cows counted, in view, known by their markings, new cows, and which cows of the herd haven't been seen yet. Pinch or use the zoom buttons; "Far away" analyses the picture in two halves so distant cows show bigger. Can also count the cows in a video (the menu, or *Share → Flock Eyes* from the gallery). |
 | **Gate** | A gate count: set a line across a gap, gateway or the way out of the parlour, then Start. Cows are counted each way as they cross it and named as they pass. Carries on with the screen off; the screen dims while counting and the tabs are hidden so it can't be stopped by accident. |
 | **Herd** | Every cow the app knows, with the small pictures it's recognised from. Give each a name or tag number, remove a wrong picture, merge two entries that are one cow (the app points out pairs that look alike), delete, export as CSV. |
-| **Counts** | Saved counts: who was counted and when, which cows of the herd weren't seen, CSV export. |
+| **Counts** | Saved counts: who was counted and when, which cows of the herd weren't seen, where it was made (if that's turned on), CSV export. |
 | **Settings** | How sure it must be before saying it's a cow it knows, whether to learn new cows, the cow finder, the AI engine and its speed test, backup and restore, debug mode, updates. |
 
 ## How it works

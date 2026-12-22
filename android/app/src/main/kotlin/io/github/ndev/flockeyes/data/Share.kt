@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import io.github.ndev.flockeyes.core.report.Spot
 import java.io.File
 
 /** Hands files (CSV exports, diagnostics) to other apps: share, open, or save where the user picks. */
@@ -44,6 +45,14 @@ object Share {
         } catch (e: ActivityNotFoundException) {
             false
         }
+    }
+
+    /** Shows a place in the phone's maps app; false if there isn't one. */
+    fun map(context: Context, spot: Spot, label: String): Boolean = try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${spot.query()}?q=${spot.query()}(${Uri.encode(label)})")))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
     }
 
     /** Writes to a document the user created with the system's "Save to" screen. */

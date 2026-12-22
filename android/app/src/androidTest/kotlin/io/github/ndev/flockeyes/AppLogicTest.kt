@@ -12,6 +12,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import android.database.sqlite.SQLiteDatabase
+import io.github.ndev.flockeyes.core.report.Spot
+import io.github.ndev.flockeyes.data.Db
 import java.util.Random
 
 /** Small pieces of the app that need Android: update checks, settings in a backup, the herd in the database. */
@@ -50,6 +53,8 @@ class AppLogicTest {
             assertEquals("Backup gate", p.gateName)
             assertEquals(300, p.dimAfter)
             assertTrue("phone-specific settings aren't in a backup", "tuned" !in p.export())
+            p.savePlace = p.savePlace
+            assertTrue("nor is leave to save places: it's asked for on each phone", "save_place" !in p.export())
         } finally {
             p.gateName = keep.first
             p.dimAfter = keep.second
@@ -82,6 +87,38 @@ class AppLogicTest {
         } finally {
             p.strictness = keep.first
             p.gapOverride = keep.second
+        }
+    }
+
+    /** Counts saved before places were kept (or in a backup from then) are all still there after the update. */
+    @Test
+    fun aDatabaseFromBeforePlacesWereKeptIsBroughtUpToDate() {
+        val name = "before-places.db"
+        app.deleteDatabase(name)
+        try {
+            val file = app.getDatabasePath(name).also { it.parentFile?.mkdirs() }
+            SQLiteDatabase.openOrCreateDatabase(file, null).use { d ->
+                d.execSQL(
+                    "CREATE TABLE counts (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, name TEXT, started INTEGER, ended INTEGER, source TEXT, " +
+                        "cows INTEGER, peak INTEGER, unknown INTEGER, fresh INTEGER, herd INTEGER, dir1 TEXT, dir2 TEXT, n1 INTEGER, n2 INTEGER, note TEXT, model TEXT)",
+                )
+                d.execSQL("INSERT INTO counts VALUES (7, 'field', 'Top field', 1700000000000, 1700000090000, 'live', 23, 21, 1, 2, 40, '', '', 0, 0, 'wet', 'm')")
+                d.version = 1
+            }
+            Db(app, name).use { db ->
+                val c = db.counts().single()
+                assertEquals(7L, c.id)
+                assertEquals("Top field", c.name)
+                assertEquals(23, c.count)
+                assertEquals("wet", c.note)
+                assertNull(c.spot)
+                db.setSpot(7, 1_700_000_000_000, Spot(53.5, -7.3, 9.0))
+                assertEquals(-7.3, db.count(7)!!.spot!!.lon, 1e-9)
+                db.clearSpots()
+                assertNull(db.count(7)!!.spot)
+            }
+        } finally {
+            app.deleteDatabase(name)
         }
     }
 

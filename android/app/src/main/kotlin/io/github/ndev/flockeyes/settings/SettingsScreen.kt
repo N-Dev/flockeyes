@@ -34,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.core.content.ContextCompat
 import io.github.ndev.flockeyes.App
 import io.github.ndev.flockeyes.BuildConfig
@@ -54,6 +56,7 @@ import io.github.ndev.flockeyes.ai.SpeedResult
 import io.github.ndev.flockeyes.ai.SpeedTest
 import io.github.ndev.flockeyes.data.Backup
 import io.github.ndev.flockeyes.data.Updates
+import io.github.ndev.flockeyes.data.Whereabouts
 import io.github.ndev.flockeyes.debug.DebugLog
 import io.github.ndev.flockeyes.debug.DebugScreen
 import io.github.ndev.flockeyes.debug.copy
@@ -216,6 +219,7 @@ fun SettingsScreen() {
 
         SectionTitle("PRIVACY & DATA")
         Card {
+            PlaceSetting(onForget = { confirm = "places" })
             val herdSize = remember(data) { app.herd.size }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { confirm = "counts" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = C.red)) {
@@ -227,7 +231,7 @@ fun SettingsScreen() {
             }
             Text(
                 "The camera picture is analysed on this phone and thrown away. Flock Eyes keeps only the herd (${cows(herdSize)} now, each with a few small pictures of its side) " +
-                    "and your counts. No video. Nothing leaves the phone unless you share it or back it up (the only thing Flock Eyes asks the internet is whether there’s an update, if you allow it below).",
+                    "and your counts, with where each was made if you turn that on. No video. Nothing leaves the phone unless you share it or back it up (the only thing Flock Eyes asks the internet is whether there’s an update, if you allow it below).",
                 color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
             )
         }
@@ -341,6 +345,13 @@ fun SettingsScreen() {
             }
             confirm = null
         }
+        "places" -> Confirm("Forget where every count was made?", "The counts stay. This can’t be undone.", "Forget", onDismiss = { confirm = null }) {
+            app.io.execute {
+                runCatching { app.db.clearSpots() }
+                app.dataChanged()
+            }
+            confirm = null
+        }
         "herd" -> Confirm("Delete the whole herd?", "Every cow and its pictures go, and each will have to be learnt again. Counts keep their numbers. This can’t be undone.", "Delete the herd", onDismiss = { confirm = null }) {
             if (counting) {
                 Toast.makeText(context, "Stop counting first", Toast.LENGTH_SHORT).show()
@@ -383,6 +394,40 @@ fun SettingsScreen() {
 private fun open(context: android.content.Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         .onFailure { Toast.makeText(context, url, Toast.LENGTH_LONG).show() }
+}
+
+/** Saving where each count was made: asks Android's permission when it's turned on. */
+@Composable
+private fun PlaceSetting(onForget: () -> Unit) {
+    val app = App.instance
+    val p = app.prefs
+    val context = LocalContext.current
+    val data by app.dataVersion.collectAsState()
+    // Permission can be taken away in Android's settings: look again whenever the app comes back.
+    var allowed by remember { mutableStateOf(Whereabouts.allowed(context)) }
+    var switchedOn by remember { mutableStateOf(Whereabouts.switchedOn(context)) }
+    LifecycleResumeEffect(Unit) {
+        allowed = Whereabouts.allowed(context)
+        switchedOn = Whereabouts.switchedOn(context)
+        onPauseOrDispose { }
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got ->
+        allowed = got.values.any { it }
+        p.savePlace = allowed
+        if (!allowed) Toast.makeText(context, "To save where counts are made, allow Location for Flock Eyes in Android’s settings", Toast.LENGTH_LONG).show()
+    }
+    val kept by produceState(false, data) {
+        value = withContext(Dispatchers.IO) { runCatching { app.db.counts().any { it.spot != null } }.getOrDefault(false) }
+    }
+    SwitchRow(
+        "Save where each count was made",
+        "Finds the phone’s position when a count starts and keeps it with the count, on this phone. It goes into exports and backups you make.",
+        checked = p.savePlace && allowed,
+    ) { on -> if (!on || allowed) p.savePlace = on else runCatching { ask.launch(Whereabouts.PERMISSIONS) } }
+    if (p.savePlace && allowed && !switchedOn) {
+        Text("Location is switched off on this phone, so counts are saved without a place.", color = C.red, fontSize = 12.5.sp)
+    }
+    if (kept) TextButton(onClick = onForget) { Text("Forget where counts were made", color = C.red) }
 }
 
 /** Where the models run (CPU, XNNPACK or NNAPI, and how many threads), and a speed test that finds the fastest. */

@@ -15,6 +15,9 @@ install unknown apps when Android asks (once), and tap Install.
 - **Herd:** every cow it knows, with the small pictures it's recognised from. Give each its name or tag
   number, and merge two entries that are one cow.
 - **Counts:** saved counts, with who was counted, as CSV if you want it in a spreadsheet.
+- **Where each count was made**, if you turn it on (Settings → Privacy & data; it's off to begin with). The
+  phone's position is kept with the count, on the phone, and opens in your maps app. It's in the CSV and
+  backups you make, so mind who you send those to. Counts from a video have none.
 - Also: counting the cows in a video, backup and restore, a speed test that finds the fastest way to run
   the AI on your phone, and a debug mode that shows what the AI sees and every match score.
 

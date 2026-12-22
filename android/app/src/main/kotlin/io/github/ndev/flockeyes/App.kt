@@ -263,6 +263,9 @@ class Prefs(context: Context) {
     /** Seconds without a touch before the screen dims during a gate count (0 = never). */
     var dimAfter by int("g_dim", 60)
 
+    /** Keep where each count was made with it (off until the user turns it on). */
+    var savePlace by bool("save_place", false)
+
     // ---------------------------------------------------------------- display
     /** auto | portrait | landscape: which way round the app is (the Gate tab follows its set-up). */
     var orientation by str("orientation", "auto")
@@ -296,7 +299,7 @@ class Prefs(context: Context) {
 
     // ---------------------------------------------------------------- backup
     /** Settings that belong to this phone rather than to the user (not copied by a backup). */
-    private val phoneOnly = setOf("tuned", "update_last", "update_latest", "speed_offered")
+    private val phoneOnly = setOf("tuned", "update_last", "update_latest", "speed_offered", "save_place")
 
     /** Every setting, with its type, for a backup: {"learn": {"t": "b", "v": true}, ...}. */
     fun export(): Map<String, Any?> = sp.all.filterKeys { it !in phoneOnly }.mapNotNull { (k, v) ->

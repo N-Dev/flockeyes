@@ -1,8 +1,11 @@
 package io.github.ndev.flockeyes.core.report
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 /** A saved count, for the lists and exports. */
 class CountInfo(
@@ -28,6 +31,8 @@ class CountInfo(
     val n1: Int = 0,
     val n2: Int = 0,
     val note: String = "",
+    /** Where it was made, if that was wanted and found. */
+    val spot: Spot? = null,
 )
 
 /** One cow counted, for the lists and exports. `cow` is its name or tag, empty if it wasn't recognised. */
@@ -53,13 +58,17 @@ object Csv {
     private fun rows(header: List<String>, rows: List<List<Any?>>): String =
         (listOf(header) + rows).joinToString("\r\n") { r -> r.joinToString(",") { cell(it) } } + "\r\n"
 
+    /** As a number, so that one west of Greenwich isn't taken for text (see [cell]). */
+    private fun degrees(d: Double): BigDecimal = BigDecimal(d).setScale(6, RoundingMode.HALF_UP)
+
     /** Every count, one row each. */
     fun counts(list: List<CountInfo>, zone: ZoneId = ZoneId.systemDefault()): String = rows(
-        listOf("count", "type", "name", "started", "ended", "from", "cows", "most_in_view", "unrecognised", "new_cows", "herd_size", "direction_1", "went_1", "direction_2", "went_2", "note"),
+        listOf("count", "type", "name", "started", "ended", "from", "cows", "most_in_view", "unrecognised", "new_cows", "herd_size", "direction_1", "went_1", "direction_2", "went_2", "note", "latitude", "longitude", "accuracy_m"),
         list.map {
             listOf(
                 it.id, it.kind, it.name, time(it.started, zone), time(it.ended, zone), it.source, it.count, if (it.kind == "field") it.peak else "",
                 it.unknown, it.fresh, it.herd, it.dir1, if (it.kind == "gate") it.n1 else "", it.dir2, if (it.kind == "gate") it.n2 else "", it.note,
+                it.spot?.let { s -> degrees(s.lat) } ?: "", it.spot?.let { s -> degrees(s.lon) } ?: "", it.spot?.accuracy?.roundToInt() ?: "",
             )
         },
     )
