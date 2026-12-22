@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -167,7 +168,8 @@ fun FlockEyesApp() {
         Box(
             Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .then(if (fullScreen) Modifier.navigationBarsPadding() else Modifier)
+                // Always there, if only of nothing: put on and taken off, these can have Compose go round in circles.
+                .windowInsetsPadding(if (fullScreen) WindowInsets.navigationBars else WindowInsets(0, 0, 0, 0))
                 .background(if (lightsOut.value) Color.Black else C.bg),
         ) {
             when (tab) {

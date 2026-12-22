@@ -332,7 +332,7 @@ fun FieldScreen(onVideo: () -> Unit = {}) {
         PictureAndPanel(
             landscape, (config.screenHeightDp * 0.5f).dp.coerceAtMost(440.dp),
             picture = { stage(Modifier.fillMaxSize()) },
-            panel = { panel(if (landscape) Modifier.background(C.bg).statusBarsPadding() else Modifier) },
+            panel = { panel(Modifier) },
         )
         StatusBarShade()
 

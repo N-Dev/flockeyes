@@ -531,6 +531,13 @@ class ScreensTest {
             settle(3000)
             Shots.take("54-gate-side")
             pictureShows("54-gate-side")
+            repeat(4) {
+                turn(UiAutomation.ROTATION_FREEZE_0)
+                settle(1500)
+                turn(UiAutomation.ROTATION_FREEZE_90)
+                settle(1500)
+            }
+            pictureShows("gate, turned to and fro")
             turn(UiAutomation.ROTATION_FREEZE_0)
             settle(2000)
             compose.onNodeWithText("Dim").performClick()

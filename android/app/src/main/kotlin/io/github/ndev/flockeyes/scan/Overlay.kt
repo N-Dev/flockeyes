@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -247,10 +250,15 @@ const val SIDE = 320
  */
 @Composable
 fun PictureAndPanel(landscape: Boolean, panelMax: Dp, picture: @Composable () -> Unit, panel: @Composable () -> Unit) {
+    // Beside the picture, the panel starts under the phone's clock. A plain padding, always there:
+    // statusBarsPadding() put on and taken off as the phone is turned has Compose go round in circles until
+    // the app stops, when there's an imePadding() inside it.
+    val clock = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val clear = if (landscape) clock else 0.dp
     Layout(
         content = {
             Box(propagateMinConstraints = true) { picture() }
-            Box(propagateMinConstraints = true) { panel() }
+            Box(Modifier.background(C.bg).padding(top = clear), propagateMinConstraints = true) { panel() }
         },
         modifier = Modifier.fillMaxSize(),
     ) { (pic, side), c ->

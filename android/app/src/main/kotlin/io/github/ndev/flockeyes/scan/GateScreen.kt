@@ -430,7 +430,7 @@ fun GateScreen() {
         PictureAndPanel(
             landscape, (config.screenHeightDp * (if (editing) 0.55f else 0.5f)).dp.coerceAtMost(if (editing) 480.dp else 440.dp),
             picture = { stage(Modifier.fillMaxSize()) },
-            panel = { panel(if (landscape) Modifier.background(C.bg).statusBarsPadding() else Modifier) },
+            panel = { panel(Modifier) },
         )
         StatusBarShade()
 
