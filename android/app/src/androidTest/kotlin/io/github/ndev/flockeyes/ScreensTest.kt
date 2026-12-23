@@ -4,13 +4,17 @@ import android.graphics.Bitmap
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.NotificationManager
+import android.app.UiAutomation
 import android.content.Intent
 import android.location.Criteria
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.WindowRecomposerFactory
+import androidx.compose.ui.platform.WindowRecomposerPolicy
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -39,11 +43,40 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import java.util.concurrent.Callable
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
+
+/**
+ * Opens the app with its screens drawn as on anyone's phone: in real time, on the main thread. Compose's
+ * tests otherwise put in a clock of their own, which has whichever thread changed something (here the
+ * camera's) lay out the screen there and then; now and then the main thread was doing so too, and the test
+ * failed ("performMeasureAndLayout called during measure layout"). The app itself never does that.
+ */
+private class OnItsOwnClock : TestRule {
+    private val opened = ActivityScenarioRule(MainActivity::class.java)
+    val scenario: ActivityScenario<MainActivity> get() = opened.scenario
+    val activity: MainActivity
+        get() {
+            var a: MainActivity? = null
+            scenario.onActivity { a = it }
+            return a!!
+        }
+
+    @OptIn(InternalComposeUiApi::class)
+    override fun apply(base: Statement, description: Description): Statement {
+        val inside = opened.apply(base, description)
+        return object : Statement() {
+            override fun evaluate() = WindowRecomposerPolicy.withFactory(WindowRecomposerFactory.LifecycleAware) { inside.evaluate() }
+        }
+    }
+}
 
 /** The app's screens on a device: each tab, a field count and a gate count through to the herd and the saved counts. */
 @RunWith(AndroidJUnit4::class)
 class ScreensTest {
-    private val compose = createAndroidComposeRule<MainActivity>()
+    private val compose = AndroidComposeTestRule(OnItsOwnClock()) { it.activity }
 
     /** Before the app opens: no speed test offer or update check in the way, debug mode off, nothing left over from another test. */
     private val quiet = object : ExternalResource() {
@@ -110,6 +143,10 @@ class ScreensTest {
 
     @Test
     fun everyTab() {
+        // The app's icon, as this Android draws it.
+        val icon = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888)
+        app.packageManager.getApplicationIcon(app.packageName).apply { setBounds(0, 0, 432, 432) }.draw(android.graphics.Canvas(icon))
+        Shots.save("00-icon.png", Shots.png(icon))
         // Field: the live camera (the emulator's is a test pattern).
         waitForText("Start counting")
         settle(6000)
@@ -232,6 +269,11 @@ class ScreensTest {
             // The screen is a frame behind what the test can read.
             Thread.sleep(400)
             Shots.take("31-video-counting")
+            // And as it is without: the cows it can tell wear tags.
+            app.prefs.debug = false
+            compose.waitUntil(300_000) { compose.onAllNodesWithText("(2 new)", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(400)
+            Shots.take("34-video-tags")
             waitForText("Done:", substring = true, timeoutMs = 600_000)
             app.prefs.debug = false
             settle(1500)
@@ -403,7 +445,7 @@ class ScreensTest {
             waitForText("Start counting")
             compose.waitUntil(90_000) { app.gate.ui.value.ready }
             compose.onNodeWithText("Start counting").performClick()
-            waitForText("Stop")
+            waitForText("Stop and save")
             compose.waitUntil(10_000) { BackgroundService.running.value }
             val nm = app.getSystemService(NotificationManager::class.java)
             compose.waitUntil(10_000) { nm.activeNotifications.any { it.id == BackgroundService.NOTE_ID } }
@@ -415,6 +457,11 @@ class ScreensTest {
             Shots.take("16-gate-dimmed")
             compose.onNodeWithText("tap to wake", substring = true).performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("tap to wake", substring = true).fetchSemanticsNodes().isEmpty() }
+            // Dimmed by hand: at once, and woken the same way.
+            compose.onNodeWithText("Dim").performClick()
+            waitForText("tap to wake", timeoutMs = 1_500, substring = true)
+            compose.onNodeWithText("tap to wake", substring = true).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("tap to wake", substring = true).fetchSemanticsNodes().isEmpty() }
             // Leave the app: the camera and the counting go on.
             InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             Thread.sleep(3000)
@@ -424,9 +471,23 @@ class ScreensTest {
             Shots.log("background: ${after - before} frames analysed in 6 s with the app in the background")
             assertTrue("frames analysed in the background ($before to $after)", after > before)
             app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-            waitForText("Stop")
-            settle()
-            compose.onNodeWithText("Stop").performClick()
+            waitForText("Stop and save")
+            // Out and back again, as someone does who looks at something else now and then.
+            repeat(8) {
+                InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+                Thread.sleep(1200)
+                app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                waitForText("Stop and save")
+            }
+            // Nobody has touched it for longer than 3 s, so it has dimmed. The first tap only wakes it: a count
+            // isn't stopped by a tap in the dark. The next one stops it.
+            waitForText("tap to wake", timeoutMs = 15_000, substring = true)
+            compose.onNodeWithText("tap to wake", substring = true).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("tap to wake", substring = true).fetchSemanticsNodes().isEmpty() }
+            assertTrue("the tap that woke it didn't stop the count", app.gate.ui.value.running)
+            p.dimAfter = 60
+            settle(500)
+            compose.onNodeWithText("Stop and save").performClick()
             waitForText("See it")
             compose.waitUntil(10_000) { !BackgroundService.running.value }
             Shots.take("17-gate-stopped")
@@ -434,6 +495,116 @@ class ScreensTest {
             if (app.gate.ui.value.running) app.gate.stop()
             p.backgroundCounting = false
             p.dimAfter = 60
+        }
+    }
+
+    /** The screens at the size of an ordinary phone (the emulator's own is a very small one), upright and on its side, with counts going. */
+    @Test
+    fun screensOfAnOrdinaryPhone() {
+        fun go(tab: String, text: String) {
+            compose.onNodeWithTag("tab-$tab").performClick()
+            waitForText(text)
+        }
+        /** The camera's picture (the emulator's is brightly coloured) is on the screen, not just black. */
+        fun pictureShows(which: String) {
+            var share = 0f
+            compose.waitUntil(15_000) {
+                val b = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false)
+                if (b != null) {
+                    var n = 0
+                    var bright = 0
+                    for (y in b.height / 5 until b.height * 2 / 5 step 6) for (x in b.width / 10 until b.width / 2 step 6) {
+                        n++
+                        val c = b.getPixel(x, y)
+                        if (maxOf(android.graphics.Color.red(c), android.graphics.Color.green(c), android.graphics.Color.blue(c)) > 60) bright++
+                    }
+                    share = bright.toFloat() / n
+                }
+                share > 0.15f
+            }
+            Shots.log("the camera's picture shows: $which, %.2f".format(share))
+        }
+        fun turn(way: Int) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(way)
+        }
+        go("settings", "RECOGNISING COWS")
+        settle(1500)
+        val clip = Shots.clip("heap")
+        val now = System.currentTimeMillis()
+        try {
+            shell("wm size 780x1688")
+            shell("wm density 320")
+            settle(3000)
+            Shots.take("50-settings")
+            // Learnt while watching from another tab, so that the camera doesn't feed the counter too.
+            val t = feed(app.field, 2, 1000.0, 400.0) { Shots.frame(clip[it]) }
+            app.field.start()
+            feed(app.field, clip.size, t, 400.0) { Shots.frame(clip[it]) }
+            assertEquals(2, app.herd.size)
+            synchronized(app.herd) {
+                app.herd.rename(app.herd.cows[0], "Bluebell", "", "")
+                app.herd.rename(app.herd.cows[1], "Daisy", "IE 14 12345 0231", "")
+            }
+            go("field", "Finish and save")
+            settle(2500)
+            Shots.take("51-field-counting")
+            pictureShows("51-field-counting")
+            turn(UiAutomation.ROTATION_FREEZE_90)
+            settle(3000)
+            Shots.take("52-field-side")
+            pictureShows("52-field-side")
+            compose.onNodeWithText("Finish and save").assertExists()
+            turn(UiAutomation.ROTATION_FREEZE_0)
+            settle(2000)
+            pictureShows("field, upright again")
+            app.field.stop()
+            waitForText("Start counting")
+            app.prefs.dir1 = "Out to field"
+            app.prefs.dir2 = "Back in"
+            app.gate.reconfigure()
+            app.gate.start("Yard gate")
+            var u = feed(app.gate, 23, 1000.0) { i -> Shots.field(1280, 720, listOf(Placed(Shots.single("cow_a1"), 20 + 840 * i / 22, 250, 400))) }
+            u = feed(app.gate, 10, u) { Shots.field(1280, 720, emptyList()) }
+            assertTrue("$u ms in, a cow has gone out", app.gate.ui.value.n1 == 1)
+            go("gate", "Stop and save")
+            settle(2500)
+            Shots.take("53-gate-counting")
+            pictureShows("53-gate-counting")
+            turn(UiAutomation.ROTATION_FREEZE_90)
+            settle(3000)
+            Shots.take("54-gate-side")
+            pictureShows("54-gate-side")
+            repeat(4) {
+                turn(UiAutomation.ROTATION_FREEZE_0)
+                settle(1500)
+                turn(UiAutomation.ROTATION_FREEZE_90)
+                settle(1500)
+            }
+            pictureShows("gate, turned to and fro")
+            turn(UiAutomation.ROTATION_FREEZE_0)
+            settle(2000)
+            compose.onNodeWithText("Dim").performClick()
+            waitForText("tap to wake", substring = true)
+            settle()
+            Shots.take("55-gate-dimmed")
+            compose.onNodeWithText("tap to wake", substring = true).performClick()
+            waitForText("Stop and save")
+            app.gate.stop()
+            waitForText("Set up")
+            go("herd", "${app.herd.size} cows known")
+            waitForText("Bluebell")
+            settle(2500)
+            Shots.take("56-herd")
+            go("history", "2 saved")
+            settle(1500)
+            Shots.take("57-counts")
+        } finally {
+            turn(UiAutomation.ROTATION_FREEZE_0)
+            turn(UiAutomation.ROTATION_UNFREEZE)
+            shell("wm size reset")
+            shell("wm density reset")
+            settle(2000)
+            Shots.log("ordinary phone: ${(System.currentTimeMillis() - now) / 1000} s")
         }
     }
 

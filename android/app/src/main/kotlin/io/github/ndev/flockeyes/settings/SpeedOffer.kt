@@ -86,7 +86,7 @@ fun SpeedTestOffer() {
                 Column {
                     LinearProgressIndicator(color = C.accent, trackColor = C.surface2, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(10.dp))
-                    Text(progress, color = C.muted, fontSize = 13.sp)
+                    Text(progress, color = C.muted, fontSize = 15.sp)
                 }
             },
             confirmButton = {
@@ -105,8 +105,8 @@ fun SpeedTestOffer() {
                     }
                     for ((m, r) in best) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                            Text(m.label, color = C.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                            Text("${r.cfg.label} · %.0f ms".format(r.ms), color = C.text, fontSize = 13.sp)
+                            Text(m.label, color = C.muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text("${r.cfg.label} · %.0f ms".format(r.ms), color = C.text, fontSize = 15.sp)
                         }
                     }
                 }

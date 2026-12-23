@@ -6,8 +6,6 @@ import android.os.BatteryManager
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18,15 +16,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -35,15 +31,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -71,9 +64,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -86,20 +80,24 @@ import io.github.ndev.flockeyes.camera.zoomLabel
 import io.github.ndev.flockeyes.camera.zoomSteps
 import io.github.ndev.flockeyes.core.count.Gate
 import io.github.ndev.flockeyes.service.BackgroundService
+import io.github.ndev.flockeyes.ui.Button
 import io.github.ndev.flockeyes.ui.C
-import io.github.ndev.flockeyes.ui.Pill
+import io.github.ndev.flockeyes.ui.EarTag
+import io.github.ndev.flockeyes.ui.HEAD
+import io.github.ndev.flockeyes.ui.Message
+import io.github.ndev.flockeyes.ui.OutlinedButton
 import io.github.ndev.flockeyes.ui.RoundButton
 import io.github.ndev.flockeyes.ui.Segmented
+import io.github.ndev.flockeyes.ui.StatusBarShade
+import io.github.ndev.flockeyes.ui.lightsOut
 import io.github.ndev.flockeyes.ui.rememberNotificationRequest
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
-
-private val TNUM = TextStyle(fontFeatureSettings = "tnum")
 
 /** A line end (0 or 1), or the whole line (-1), being dragged. */
 internal class Grab(val end: Int, val from: Offset)
@@ -183,7 +181,7 @@ fun GateScreen() {
 
     BackHandler(enabled = editing) { editing = false }
     BackHandler(enabled = ui.running && !editing) {
-        scope.launch { snack.showSnackbar("Tap Stop to finish counting") }
+        scope.launch { snack.showSnackbar("Tap Stop and save to finish counting") }
     }
 
     // The screen stays on while the camera is watching the gate.
@@ -214,6 +212,8 @@ fun GateScreen() {
     // Dimming: after a while without a touch, the screen goes dark to save battery and heat.
     val lastTouch = remember { longArrayOf(System.currentTimeMillis()) }
     var dimmed by remember { mutableStateOf(false) }
+    // Dimmed by hand, whatever the setting.
+    var dimNow by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var battery by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
     var warnedBattery by remember { mutableStateOf(false) }
@@ -223,7 +223,7 @@ fun GateScreen() {
         while (true) {
             now = System.currentTimeMillis()
             val dimAfter = prefs.dimAfter
-            dimmed = ui.running && !editing && dimAfter > 0 && now - lastTouch[0] > dimAfter * 1000L
+            dimmed = ui.running && !editing && (dimNow || dimAfter > 0 && now - lastTouch[0] > dimAfter * 1000L)
             if (tick++ % 30 == 0) battery = batteryLevel(context)
             val b = battery
             if (ui.running && b != null && !b.second && b.first < 25 && !warnedBattery) {
@@ -235,12 +235,14 @@ fun GateScreen() {
     }
     val window = (context as? Activity)?.window
     DisposableEffect(dimmed) {
+        lightsOut.value = dimmed
         window?.let { w ->
             val lp = w.attributes
             lp.screenBrightness = if (dimmed) 0.02f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             w.attributes = lp
         }
         onDispose {
+            lightsOut.value = false
             window?.let { w ->
                 val lp = w.attributes
                 lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -269,6 +271,7 @@ fun GateScreen() {
             scope.launch(Dispatchers.Default) { app.gate.start(name) }
             lastTouch[0] = System.currentTimeMillis()
             warnedBattery = false
+            dimNow = false
         }
     }
 
@@ -354,19 +357,19 @@ fun GateScreen() {
                 if (editing) {
                     Text(
                         "Drag the ends of the line across the gap the cows walk through",
-                        color = C.text, fontSize = 13.sp, textAlign = TextAlign.Center,
+                        color = C.text, fontSize = 15.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp).clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xCC0B110A)).padding(horizontal = 12.dp, vertical = 8.dp),
+                            .background(C.surface).padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }
                 notice?.let {
-                    Text(it, color = C.amber, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
+                    Notice(it, Modifier.align(Alignment.BottomStart).padding(10.dp))
                 }
             }
         }
         // The counts (or the set-up form) scroll; the buttons under them are always in view.
         val panel: @Composable (Modifier) -> Unit = { m ->
-            Column(m.background(C.bg).imePadding().padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Column(m.background(C.bg).imePadding().padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     if (editing) {
                         SetupForm(
@@ -383,7 +386,9 @@ fun GateScreen() {
                             place = place, onPlace = { place = it },
                         )
                     } else {
-                        GatePanel(ui, now)
+                        // Half the panel each, less its edges and the gap between them.
+                        val wide = ((if (landscape) SIDE else config.screenWidthDp) - 32 - 12) / 2
+                        GatePanel(ui, now, wide.dp, (config.screenHeightDp * 0.24f).dp.coerceIn(118.dp, 196.dp))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -399,37 +404,43 @@ fun GateScreen() {
                             Text("Done", fontWeight = FontWeight.Bold)
                         }
                     } else {
-                        OutlinedButton(onClick = { openEditor() }, enabled = !ui.running, modifier = Modifier.weight(1f)) { Text("Set up") }
+                        if (ui.running) {
+                            OutlinedButton(
+                                onClick = {
+                                    dimNow = true
+                                    dimmed = true
+                                },
+                                modifier = Modifier.weight(1f).height(56.dp),
+                            ) { Text("Dim", maxLines = 1) }
+                        } else {
+                            OutlinedButton(onClick = { openEditor() }, modifier = Modifier.weight(1f).height(56.dp)) { Text("Set up", maxLines = 1) }
+                        }
                         Button(
                             onClick = { startStop() },
                             enabled = (ui.ready || ui.running) && !stopping,
-                            modifier = Modifier.weight(1.4f),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (ui.running) C.red else C.accent, contentColor = C.onAccent),
-                        ) { Text(if (stopping) "Saving…" else if (ui.running) "Stop" else "Start counting", fontWeight = FontWeight.Bold) }
+                            modifier = Modifier.weight(1.8f).height(56.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = C.accent, contentColor = C.onAccent),
+                        ) { Text(if (stopping) "Saving…" else if (ui.running) "Stop and save" else "Start counting", fontSize = 18.sp, maxLines = 1) }
                     }
                 }
             }
         }
 
-        if (landscape) {
-            Row(Modifier.fillMaxSize()) {
-                stage(Modifier.weight(1f).fillMaxHeight())
-                panel(Modifier.width(320.dp).fillMaxHeight())
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                stage(Modifier.weight(1f).fillMaxWidth())
-                val share = if (editing) 0.55f else 0.42f
-                panel(Modifier.fillMaxWidth().heightIn(max = (config.screenHeightDp * share).dp.coerceAtMost(if (editing) 460.dp else 360.dp)))
-            }
-        }
+        // The counts are below the picture, or beside it with the phone on its side.
+        PictureAndPanel(
+            landscape, (config.screenHeightDp * (if (editing) 0.55f else 0.5f)).dp.coerceAtMost(if (editing) 480.dp else 440.dp),
+            picture = { stage(Modifier.fillMaxSize()) },
+            panel = { panel(Modifier) },
+        )
+        StatusBarShade()
 
         if (dimmed) DimScreen(ui, now, battery) {
             lastTouch[0] = System.currentTimeMillis()
             dimmed = false
+            dimNow = false
         }
         SnackbarHost(snack, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 48.dp)) { d ->
-            Snackbar(d, containerColor = C.surface2, contentColor = C.text, actionColor = C.accent)
+            Message(d)
         }
     }
 }
@@ -441,29 +452,29 @@ private fun batteryLevel(context: android.content.Context): Pair<Int, Boolean>? 
 }.getOrNull()
 
 @Composable
-private fun ColumnScope.GatePanel(ui: ScanUi, now: Long) {
+private fun ColumnScope.GatePanel(ui: ScanUi, now: Long, tagWidth: Dp, tagHeight: Dp) {
     val app = App.instance
     val prefs = app.prefs
     val data by app.dataVersion.collectAsState()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(if (ui.running) clock(now - ui.started) else "Not counting", color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = TNUM)
-            val sub = when {
-                ui.running -> "counting" + (prefs.gateName.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
-                prefs.gateName.isNotEmpty() -> prefs.gateName
-                !prefs.gateSetupDone -> "Tap Set up to put the line across the gap"
-                else -> ""
-            }
-            if (sub.isNotEmpty()) Text(sub, color = C.muted, fontSize = 12.5.sp, maxLines = 1)
-        }
-        ui.last?.takeIf { ui.running }?.let { last ->
-            Pill((if (last.fresh) "New: " else "") + last.label + (if (last.dir == 1) " →" else if (last.dir == 2) " ←" else ""), color = if (last.fresh) C.amber else C.text)
-        }
+    // Two tags side by side: cows out on the yellow one, back on the white.
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        EarTag("${ui.n1}", tagWidth, tagHeight) { Way(prefs.dir1) }
+        EarTag("${ui.n2}", tagWidth, tagHeight, plain = true) { Way(prefs.dir2) }
     }
-    Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Tally("${ui.n1}", prefs.dir1, Modifier.weight(1f))
-        Tally("${ui.n2}", prefs.dir2, Modifier.weight(1f))
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (ui.running) clock(now - ui.started) else "Not counting", color = C.text, style = HEAD, fontSize = 24.sp, lineHeight = 28.sp, modifier = Modifier.padding(end = 10.dp))
+        val sub = when {
+            prefs.gateName.isNotEmpty() -> prefs.gateName
+            !ui.running && !prefs.gateSetupDone -> "Tap Set up to put the line across the gap"
+            else -> ""
+        }
+        Text(sub, color = C.muted, fontSize = 15.sp, lineHeight = 18.sp, maxLines = 2, modifier = Modifier.weight(1f))
+        ui.last?.takeIf { ui.running }?.let { last ->
+            Text(
+                (if (last.fresh) "New: " else "") + last.label + (if (last.dir == 1) " →" else if (last.dir == 2) " ←" else ""),
+                color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            )
+        }
     }
     if (ui.running) {
         // Who has gone which way so far (cows that went one way and came back show where they ended up).
@@ -473,30 +484,26 @@ private fun ColumnScope.GatePanel(ui: ScanUi, now: Long) {
         val unknown = ui.unknown
         Text(
             "${where.size} recognised" + (if (unknown > 0) " · $unknown crossing${if (unknown == 1) "" else "s"} by cows not recognised" else ""),
-            color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp),
+            color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 8.dp),
         )
         for ((dir, name) in listOf(1 to prefs.dir1, 2 to prefs.dir2)) {
             val list = where.filter { it.second == dir }.map { it.first }
             if (list.isNotEmpty()) {
-                Text("$name: " + list.takeLast(30).joinToString(", "), color = C.text, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp))
+                Text("$name: " + list.takeLast(30).joinToString(", "), color = C.text, fontSize = 14.5.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }
     } else if (prefs.gateOrientation.isNotEmpty()) {
         Text(
             "Line set up in ${prefs.gateOrientation} at ${zoomLabel(prefs.gateZoom.toFloat())}. Put the phone where cows pass one at a time, side-on and close.",
-            color = C.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp),
+            color = C.muted, fontSize = 14.5.sp, modifier = Modifier.padding(top = 8.dp),
         )
     }
 }
 
+/** Which way a tag's cows went. */
 @Composable
-private fun Tally(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(C.surface).border(1.dp, C.line, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Text(value, color = C.accent, fontSize = 34.sp, fontWeight = FontWeight.Bold, style = TNUM)
-        Text(label, color = C.muted, fontSize = 12.5.sp, maxLines = 1)
-    }
+private fun Way(name: String) {
+    Text(name, color = C.text, fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -518,7 +525,7 @@ private fun ColumnScope.SetupForm(
     Text(
         "Fix the phone where it sees the gap side-on, close enough that a cow fills a good part of the picture. " +
             "Drag the line so cows cross it as they walk through.",
-        color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+        color = C.muted, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
     )
     Label("The cows walk")
     Segmented(listOf("across" to "Across the picture", "towards" to "Towards or away"), if (level) "towards" else "across") { onLevel(it == "towards") }
@@ -526,7 +533,7 @@ private fun ColumnScope.SetupForm(
     if (zoomSteps.isNotEmpty()) {
         Label("Zoom")
         ZoomChips(zoomSteps, zoom) { onZoom(it) }
-        Text("The line is set on this view, so counting keeps this zoom.", color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        Text("The line is set on this view, so counting keeps this zoom.", color = C.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(12.dp))
     }
     Label("Cows going ${names.first.lowercase()} are going…")
@@ -541,7 +548,7 @@ private fun ColumnScope.SetupForm(
 
 @Composable
 private fun Label(text: String) {
-    Text(text, color = C.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
+    Text(text, color = C.text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
 }
 
 @Composable
@@ -550,7 +557,7 @@ internal fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = C.text, unfocusedTextColor = C.text, focusedPlaceholderColor = C.muted, unfocusedPlaceholderColor = C.muted,
 )
 
-/** The dark screen while counting: the running totals, big, and how to wake it. */
+/** The dark screen while counting: the running totals, very big, and how to wake it. */
 @Composable
 private fun DimScreen(ui: ScanUi, now: Long, battery: Pair<Int, Boolean>?, onWake: () -> Unit) {
     val prefs = App.instance.prefs
@@ -559,12 +566,15 @@ private fun DimScreen(ui: ScanUi, now: Long, battery: Pair<Int, Boolean>?, onWak
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("${ui.n1} · ${ui.n2}", color = Color(0xFF3F5233), fontSize = 64.sp, fontWeight = FontWeight.Bold, style = TNUM)
-        Text("${prefs.dir1} · ${prefs.dir2}", color = Color(0xFF3A4636), fontSize = 15.sp)
-        Spacer(Modifier.height(28.dp))
+        // Dark enough to rest the screen and the battery, big enough to read from a few steps away.
+        for ((n, way) in listOf(ui.n1 to prefs.dir1, ui.n2 to prefs.dir2)) {
+            Text("$n", color = Color(0xFFB08F12), style = HEAD, fontSize = 128.sp, lineHeight = 124.sp)
+            Text(way, color = Color(0xFF8F8A78), fontSize = 18.sp, modifier = Modifier.padding(bottom = 14.dp))
+        }
+        Spacer(Modifier.height(10.dp))
         val b = battery?.let { " · battery ${it.first}%${if (it.second) ", charging" else ""}" } ?: ""
         Text(
-            "Counting ${clock(now - ui.started)}$b · tap to wake", color = Color(0xFF323A2E), fontSize = 12.5.sp,
+            "Counting ${clock(now - ui.started)}$b · tap to wake", color = Color(0xFF8F8A78), fontSize = 15.sp,
             textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp),
         )
     }
