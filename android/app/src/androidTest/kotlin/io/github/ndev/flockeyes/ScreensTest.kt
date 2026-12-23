@@ -269,11 +269,11 @@ class ScreensTest {
             // The screen is a frame behind what the test can read.
             Thread.sleep(400)
             Shots.take("31-video-counting")
-            // And as it is without: the cows it can tell wear tags.
+            // And as it is without.
             app.prefs.debug = false
             compose.waitUntil(300_000) { compose.onAllNodesWithText("(2 new)", substring = true).fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(400)
-            Shots.take("34-video-tags")
+            Shots.take("34-video-plain")
             waitForText("Done:", substring = true, timeoutMs = 600_000)
             app.prefs.debug = false
             settle(1500)
@@ -445,7 +445,7 @@ class ScreensTest {
             waitForText("Start counting")
             compose.waitUntil(90_000) { app.gate.ui.value.ready }
             compose.onNodeWithText("Start counting").performClick()
-            waitForText("Stop and save")
+            waitForText("Stop")
             compose.waitUntil(10_000) { BackgroundService.running.value }
             val nm = app.getSystemService(NotificationManager::class.java)
             compose.waitUntil(10_000) { nm.activeNotifications.any { it.id == BackgroundService.NOTE_ID } }
@@ -457,11 +457,6 @@ class ScreensTest {
             Shots.take("16-gate-dimmed")
             compose.onNodeWithText("tap to wake", substring = true).performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("tap to wake", substring = true).fetchSemanticsNodes().isEmpty() }
-            // Dimmed by hand: at once, and woken the same way.
-            compose.onNodeWithText("Dim").performClick()
-            waitForText("tap to wake", timeoutMs = 1_500, substring = true)
-            compose.onNodeWithText("tap to wake", substring = true).performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("tap to wake", substring = true).fetchSemanticsNodes().isEmpty() }
             // Leave the app: the camera and the counting go on.
             InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             Thread.sleep(3000)
@@ -471,13 +466,13 @@ class ScreensTest {
             Shots.log("background: ${after - before} frames analysed in 6 s with the app in the background")
             assertTrue("frames analysed in the background ($before to $after)", after > before)
             app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-            waitForText("Stop and save")
+            waitForText("Stop")
             // Out and back again, as someone does who looks at something else now and then.
             repeat(8) {
                 InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
                 Thread.sleep(1200)
                 app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-                waitForText("Stop and save")
+                waitForText("Stop")
             }
             // Nobody has touched it for longer than 3 s, so it has dimmed. The first tap only wakes it: a count
             // isn't stopped by a tap in the dark. The next one stops it.
@@ -487,7 +482,7 @@ class ScreensTest {
             assertTrue("the tap that woke it didn't stop the count", app.gate.ui.value.running)
             p.dimAfter = 60
             settle(500)
-            compose.onNodeWithText("Stop and save").performClick()
+            compose.onNodeWithText("Stop").performClick()
             waitForText("See it")
             compose.waitUntil(10_000) { !BackgroundService.running.value }
             Shots.take("17-gate-stopped")
@@ -566,7 +561,7 @@ class ScreensTest {
             var u = feed(app.gate, 23, 1000.0) { i -> Shots.field(1280, 720, listOf(Placed(Shots.single("cow_a1"), 20 + 840 * i / 22, 250, 400))) }
             u = feed(app.gate, 10, u) { Shots.field(1280, 720, emptyList()) }
             assertTrue("$u ms in, a cow has gone out", app.gate.ui.value.n1 == 1)
-            go("gate", "Stop and save")
+            go("gate", "Stop")
             settle(2500)
             Shots.take("53-gate-counting")
             pictureShows("53-gate-counting")
@@ -583,12 +578,6 @@ class ScreensTest {
             pictureShows("gate, turned to and fro")
             turn(UiAutomation.ROTATION_FREEZE_0)
             settle(2000)
-            compose.onNodeWithText("Dim").performClick()
-            waitForText("tap to wake", substring = true)
-            settle()
-            Shots.take("55-gate-dimmed")
-            compose.onNodeWithText("tap to wake", substring = true).performClick()
-            waitForText("Stop and save")
             app.gate.stop()
             waitForText("Set up")
             go("herd", "${app.herd.size} cows known")

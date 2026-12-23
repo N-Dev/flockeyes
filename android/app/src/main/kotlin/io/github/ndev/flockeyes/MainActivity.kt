@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,32 +19,27 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,12 +53,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -80,18 +71,14 @@ import io.github.ndev.flockeyes.scan.FieldTab
 import io.github.ndev.flockeyes.scan.GateTab
 import io.github.ndev.flockeyes.settings.SettingsScreen
 import io.github.ndev.flockeyes.settings.SpeedTestOffer
-import io.github.ndev.flockeyes.ui.Button
 import io.github.ndev.flockeyes.ui.C
 import io.github.ndev.flockeyes.ui.FlockEyesTheme
 import io.github.ndev.flockeyes.ui.Ic
-import io.github.ndev.flockeyes.ui.lightsOut
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Dark clock and buttons on the app's white, whatever the phone's own theme.
-        val clear = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(clear, clear)
+        enableEdgeToEdge()
         // Only when the app is opened with it: Android hands the same video over again when it puts the
         // screen back together, or when the app is opened from the list of recent ones.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleShare(intent)
@@ -156,12 +143,36 @@ fun FlockEyesApp() {
     }
 
     Scaffold(
-        containerColor = if (lightsOut.value) Color.Black else C.bg,
+        containerColor = C.bg,
         // Each screen places itself around the status bar; the tab bar looks after the navigation bar.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (!fullScreen) {
-                TabBar(tab, update != null) { tab = it }
+                NavigationBar(containerColor = C.surface, tonalElevation = 0.dp) {
+                    for (t in Tab.entries) {
+                        NavigationBarItem(
+                            modifier = Modifier.testTag("tab-${t.name.lowercase()}"),
+                            selected = tab == t,
+                            onClick = { tab = t },
+                            icon = {
+                                // A dot on Settings when a newer Flock Eyes is out.
+                                if (t == Tab.SETTINGS && update != null) {
+                                    BadgedBox(badge = { Badge(containerColor = C.sky) }) { Icon(iconFor(t), contentDescription = null) }
+                                } else {
+                                    Icon(iconFor(t), contentDescription = null)
+                                }
+                            },
+                            label = { Text(t.label, maxLines = 1) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = C.bg,
+                                indicatorColor = C.accent,
+                                selectedTextColor = C.text,
+                                unselectedIconColor = C.muted,
+                                unselectedTextColor = C.muted,
+                            ),
+                        )
+                    }
+                }
             }
         },
     ) { pad ->
@@ -170,7 +181,7 @@ fun FlockEyesApp() {
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 // Always there, if only of nothing: put on and taken off, these can have Compose go round in circles.
                 .windowInsetsPadding(if (fullScreen) WindowInsets.navigationBars else WindowInsets(0, 0, 0, 0))
-                .background(if (lightsOut.value) Color.Black else C.bg),
+                .background(C.bg),
         ) {
             when (tab) {
                 Tab.FIELD -> FieldTab()
@@ -183,32 +194,6 @@ fun FlockEyesApp() {
     }
     // First launch: offer the speed test.
     SpeedTestOffer()
-}
-
-/** The tabs, the open one on a yellow tag. `news`: a dot on Settings, a newer Flock Eyes is out. */
-@Composable
-private fun TabBar(open: Tab, news: Boolean, onOpen: (Tab) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(C.surface)) {
-        HorizontalDivider(thickness = 2.dp, color = C.text)
-        Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(horizontal = 6.dp, vertical = 5.dp).selectableGroup(),
-        ) {
-            for (t in Tab.entries) {
-                val on = t == open
-                Column(
-                    Modifier.weight(1f).testTag("tab-${t.name.lowercase()}").clip(RoundedCornerShape(10.dp)).background(if (on) C.tag else Color.Transparent)
-                        .selectable(selected = on, role = Role.Tab) { onOpen(t) }.heightIn(min = 56.dp).padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    BadgedBox(badge = { if (news && t == Tab.SETTINGS) Badge(containerColor = C.sky) }) {
-                        Icon(iconFor(t), contentDescription = null, tint = if (on) C.text else C.muted, modifier = Modifier.size(24.dp))
-                    }
-                    Text(t.label, color = if (on) C.text else C.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 1.dp))
-                }
-            }
-        }
-    }
 }
 
 private fun iconFor(t: Tab): ImageVector = when (t) {
