@@ -107,7 +107,7 @@ fun DebugStrip(lines: List<String>, times: List<Float>, modifier: Modifier = Mod
     Column(
         modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xB3000000)).padding(horizontal = 8.dp, vertical = 5.dp),
     ) {
-        for (l in lines) Text(l, color = Color(0xFFF6F7F4), fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, lineHeight = 13.sp)
+        for (l in lines) Text(l, color = Color(0xFFDDF5CF), fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, lineHeight = 13.sp)
         if (times.size >= 2) {
             Canvas(Modifier.fillMaxWidth().height(28.dp).padding(top = 3.dp)) {
                 val maxT = maxOf(50f, times.max())
@@ -121,7 +121,7 @@ fun DebugStrip(lines: List<String>, times: List<Float>, modifier: Modifier = Mod
                 // Reference line at 66 ms (15 frames a second).
                 val ref = size.height - 66f / maxT * size.height
                 if (ref > 0) drawLine(Color(0x55FFFFFF), Offset(0f, ref), Offset(size.width, ref), 1f)
-                drawPath(p, C.tag, style = Stroke(1.5.dp.toPx()))
+                drawPath(p, C.accent, style = Stroke(1.5.dp.toPx()))
             }
         }
     }

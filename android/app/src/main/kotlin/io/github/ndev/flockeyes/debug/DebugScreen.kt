@@ -46,11 +46,10 @@ import androidx.compose.ui.unit.sp
 import io.github.ndev.flockeyes.App
 import io.github.ndev.flockeyes.BuildConfig
 import io.github.ndev.flockeyes.ai.Model
-import io.github.ndev.flockeyes.core.herd.HerdCheck
 import io.github.ndev.flockeyes.data.Share
 import io.github.ndev.flockeyes.service.BackgroundService
+import io.github.ndev.flockeyes.core.herd.HerdCheck
 import io.github.ndev.flockeyes.ui.C
-import io.github.ndev.flockeyes.ui.HEAD
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -78,7 +77,7 @@ fun DebugScreen(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.bg).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = C.text) }
-            Text("Debug log", color = C.text, style = HEAD, fontSize = 19.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Text("Debug log", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 copy(context, "Flock Eyes diagnostics", diagnostics(context))
             }) { Text("Copy", color = C.accent) }
@@ -100,7 +99,7 @@ fun DebugScreen(onClose: () -> Unit) {
                             "problems" -> "Problems"
                             else -> c.replaceFirstChar { it.uppercase() }
                         },
-                        color = if (on) C.onAccent else C.muted, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                        color = if (on) C.bg else C.muted, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                     )
                 }
             }
