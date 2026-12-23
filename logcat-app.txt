@@ -1,0 +1,161 @@
+12-23 16:42:00.119 D/AndroidRuntime( 3727): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 16:42:00.134 I/AndroidRuntime( 3727): Using default boot image
+12-23 16:42:00.134 I/AndroidRuntime( 3727): Leaving lock profiling enabled
+12-23 16:42:00.362 D/AndroidRuntime( 3727): Calling main entry com.android.commands.am.Am
+12-23 16:42:03.042 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:42:04.341 I/FlockEyes( 3779): [engine] Loaded the cow finder (standard) (detTiny) with CPU, 4 threads in 579 ms
+12-23 16:42:04.584 I/FlockEyes( 3779): [update] Up to date (1.0.26)
+12-23 16:42:04.985 I/FlockEyes( 3779): [backup] A restore was cut short: put back what was there before it
+12-23 16:42:05.211 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 1
+12-23 16:42:05.490 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 2
+12-23 16:42:05.562 I/FlockEyes( 3779): [herd] Herd loaded: 2 cows, 3 looks
+12-23 16:42:05.587 I/FlockEyes( 3779): [engine] Loaded the cow recogniser (reid) with CPU, 2 threads in 938 ms
+12-23 16:42:05.606 I/FlockEyes( 3779): [herd] Merged cow 2 into Daisy (1)
+12-23 16:42:05.652 I/FlockEyes( 3779): [herd] Herd loaded: 1 cows, 3 looks
+12-23 16:42:05.738 I/FlockEyes( 3779): [engine] Speed test started
+12-23 16:42:45.191 I/FlockEyes( 3779): [engine] Speed test finished: detNano CPU:2 91 ms, detNano CPU:4 76 ms, detNano XNNPACK:4 91 ms, detNano NNAPI:4 375 ms, detTiny CPU:2 173 ms, detTiny CPU:4 108 ms, detTiny XNNPACK:4 76 ms, detTiny NNAPI:4 505 ms, reid CPU:2 207 ms, reid XNNPACK:2 270 ms, reid NNAPI:2 1724 ms
+12-23 16:42:45.192 I/FlockEyesTest( 3779): speed test: detNano on CPU, 2 threads: 91 ms
+12-23 16:42:45.198 I/FlockEyesTest( 3779): speed test: detNano on CPU, 4 threads: 76 ms
+12-23 16:42:45.198 I/FlockEyesTest( 3779): speed test: detNano on XNNPACK, 4 threads: 91 ms
+12-23 16:42:45.199 I/FlockEyesTest( 3779): speed test: detNano on NNAPI: 375 ms
+12-23 16:42:45.203 I/FlockEyesTest( 3779): speed test: detTiny on CPU, 2 threads: 173 ms
+12-23 16:42:45.203 I/FlockEyesTest( 3779): speed test: detTiny on CPU, 4 threads: 108 ms
+12-23 16:42:45.204 I/FlockEyesTest( 3779): speed test: detTiny on XNNPACK, 4 threads: 76 ms
+12-23 16:42:45.205 I/FlockEyesTest( 3779): speed test: detTiny on NNAPI: 505 ms
+12-23 16:42:45.207 I/FlockEyesTest( 3779): speed test: reid on CPU, 2 threads: 207 ms
+12-23 16:42:45.207 I/FlockEyesTest( 3779): speed test: reid on XNNPACK, 2 threads: 270 ms
+12-23 16:42:45.209 I/FlockEyesTest( 3779): speed test: reid on NNAPI: 1724 ms
+12-23 16:42:46.832 I/FlockEyesTest( 3779): detTiny: a cow found in 6 of 6 test pictures · AI 115 ms (CPU, 4 threads)
+12-23 16:42:46.915 I/FlockEyes( 3779): [engine] Loaded the cow finder (light) (detNano) with CPU, 4 threads in 58 ms
+12-23 16:42:47.663 I/FlockEyesTest( 3779): detNano: a cow found in 6 of 6 test pictures · AI 49 ms (CPU, 4 threads)
+12-23 16:42:47.854 I/FlockEyesTest( 3779): a video frame: 3 cows found, scores [0.91, 0.90, 0.82]
+12-23 16:42:48.300 I/FlockEyesTest( 3779): detTiny on CPU, 2 threads: ran in 147 ms
+12-23 16:42:48.667 I/FlockEyesTest( 3779): detTiny on XNNPACK, 2 threads: ran in 169 ms
+12-23 16:42:49.410 I/FlockEyesTest( 3779): detTiny on NNAPI: ran in 484 ms
+12-23 16:42:49.848 I/FlockEyesTest( 3779): reid on CPU, 2 threads: ran in 210 ms
+12-23 16:42:50.349 I/FlockEyesTest( 3779): reid on XNNPACK, 2 threads: ran in 260 ms
+12-23 16:42:52.076 I/FlockEyesTest( 3779): reid on NNAPI: ran in 708 ms
+12-23 16:42:54.977 I/FlockEyesTest( 3779): recogniser (megadescriptor-t-224-int8-1, tuned): 186 ms a look (CPU, 2 threads); pictures of the same cow 0.85 alike on average (lowest 0.67), of different cows 0.12 (highest 0.35); same cow at 0.55
+12-23 16:42:55.081 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:43:00.402 I/FlockEyes( 3779): [gate] Count started (2); learning on, herd 0, same cow at 0.55 and 0.12 clear of the next
+12-23 16:43:02.839 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 3
+12-23 16:43:04.843 I/FlockEyesTest( 3779): gate after one cow: 1 out, 0 in; herd 1
+12-23 16:43:07.282 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 4
+12-23 16:43:14.471 I/FlockEyes( 3779): [gate] Count stopped (2): 3
+12-23 16:43:14.477 I/FlockEyesTest( 3779): gate: 1 out, 2 in; [cow 3 dir 1 new, cow 4 dir 2 new, cow 3 dir 2 0.80]
+12-23 16:43:17.723 I/FlockEyesTest( 3779): screenshot 14-gate-count
+12-23 16:43:19.709 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:43:20.549 I/FlockEyes( 3779): [camera] Camera set up for field, asking for 1920x1080
+12-23 16:43:21.212 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 5
+12-23 16:43:21.220 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 6
+12-23 16:43:25.237 I/FlockEyes( 3779): [herd] Merged cow 6 into Daisy (5)
+12-23 16:43:26.958 I/FlockEyesTest( 3779): screenshot 26-merged
+12-23 16:43:27.562 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:43:28.720 I/FlockEyes( 3779): [camera] Camera set up for gate, asking for 1280x720
+12-23 16:43:29.590 I/FlockEyes( 3779): [gate] Count started (3); learning on, herd 0, same cow at 0.55 and 0.12 clear of the next
+12-23 16:43:29.627 I/FlockEyes( 3779): [background] Counting at the gate in the background
+12-23 16:43:31.326 I/FlockEyesTest( 3779): screenshot 15-gate-counting
+12-23 16:43:32.886 I/FlockEyesTest( 3779): screenshot 16-gate-dimmed
+12-23 16:43:42.122 I/FlockEyesTest( 3779): background: 53 frames analysed in 6 s with the app in the background
+12-23 16:43:54.846 I/FlockEyes( 3779): [gate] Count stopped (3): 0
+12-23 16:43:54.989 I/FlockEyes( 3779): [background] Stopped running in the background
+12-23 16:43:55.257 I/FlockEyesTest( 3779): screenshot 17-gate-stopped
+12-23 16:43:55.940 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:43:56.141 I/FlockEyes( 3779): [camera] Camera set up for field, asking for 1920x1080
+12-23 16:43:59.360 I/FlockEyesTest( 3779): screenshot 30-video
+12-23 16:43:59.538 I/FlockEyes( 3779): [video] Counting a video: 960x540, 15 s, detTiny
+12-23 16:44:01.488 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 7
+12-23 16:44:01.761 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 8
+12-23 16:44:01.987 I/FlockEyesTest( 3779): screenshot 31-video-counting
+12-23 16:44:02.430 I/FlockEyesTest( 3779): screenshot 34-video-plain
+12-23 16:44:10.271 I/FlockEyes( 3779): [video] Video counted: 3 cows (2 known by their markings, 2 new, 3 by where they stood, most at once 3) in 76 frames, 11 s (count 4)
+12-23 16:44:11.847 I/FlockEyesTest( 3779): screenshot 32-video-done
+12-23 16:44:11.849 I/FlockEyesTest( 3779): video count: 3 counted, 2 new, most in view 3; herd 2; Video counted: 3 cows (2 known by their markings, 2 new, 3 by where they stood, most at once 3) in 76 frames, 11 s (count 4)
+12-23 16:44:14.724 I/FlockEyesTest( 3779): screenshot 33-video-count
+12-23 16:44:15.385 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:44:19.238 I/FlockEyes( 3779): [field] Count started (5); learning on, herd 0, same cow at 0.55 and 0.12 clear of the next
+12-23 16:44:20.267 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 9
+12-23 16:44:20.520 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 10
+12-23 16:44:24.435 I/FlockEyesTest( 3779): field count 1: 3 counted, 2 named, 2 new, most in view 3; finder 71 ms, look 127 ms
+12-23 16:44:24.439 I/FlockEyes( 3779): [field] Count stopped (5): 3
+12-23 16:44:24.744 I/FlockEyes( 3779): [field] Count started (6); learning on, herd 2, same cow at 0.55 and 0.12 clear of the next
+12-23 16:44:29.252 I/FlockEyesTest( 3779): field count 2: 3 counted, 2 named, 0 new; boxes [Cow 9 1.00, Cow 10 1.00,  0.00]
+12-23 16:44:29.256 I/FlockEyes( 3779): [field] Count stopped (6): 3
+12-23 16:44:32.088 I/FlockEyesTest( 3779): screenshot 10-herd
+12-23 16:44:34.944 I/FlockEyesTest( 3779): screenshot 11-cow
+12-23 16:44:37.007 I/FlockEyesTest( 3779): screenshot 12-counts
+12-23 16:44:39.302 I/FlockEyesTest( 3779): screenshot 13-count
+12-23 16:44:40.039 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:44:41.453 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 11
+12-23 16:44:41.501 I/FlockEyes( 3779): [backup] Backed up: 1 cow in the herd, 1 count
+12-23 16:44:41.502 I/FlockEyesTest( 3779): backup: 2664 bytes
+12-23 16:44:41.518 I/FlockEyesTest( 3779): backup holds: 1 cow in the herd, 1 count
+12-23 16:44:41.529 I/FlockEyes( 3779): [herd] Herd loaded: 1 cows, 1 looks
+12-23 16:44:41.530 I/FlockEyes( 3779): [backup] Restored a backup from 1.0.31: 1 cow in the herd, 1 count
+12-23 16:44:41.568 I/FlockEyes( 3779): [backup] The restore failed: everything is as it was: IOException: the backup is damaged
+12-23 16:44:41.569 E/FlockEyes( 3779): The restore failed: everything is as it was
+12-23 16:44:41.569 E/FlockEyes( 3779): java.io.IOException: the backup is damaged
+12-23 16:44:41.569 E/FlockEyes( 3779): 	at io.github.ndev.flockeyes.data.Backup.restore(Backup.kt:169)
+12-23 16:44:41.569 E/FlockEyes( 3779): 	at io.github.ndev.flockeyes.ScreensTest.backupAndRestore$lambda$64(ScreensTest.kt:665)
+12-23 16:44:41.569 E/FlockEyes( 3779): 	at io.github.ndev.flockeyes.ScreensTest.$r8$lambda$h4ByVCq9MhdRi4Pla5hrmlY9meM(Unknown Source:0)
+12-23 16:44:41.569 E/FlockEyes( 3779): 	at io.github.ndev.flockeyes.ScreensTest$$ExternalSyntheticLambda25.call(D8$$SyntheticClass:0)
+12-23 16:44:41.569 E/FlockEyes( 3779): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-23 16:44:41.569 E/FlockEyes( 3779): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-23 16:44:41.569 E/FlockEyes( 3779): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-23 16:44:41.569 E/FlockEyes( 3779): 	at java.lang.Thread.run(Thread.java:1012)
+12-23 16:44:43.119 I/FlockEyesTest( 3779): screenshot 24-settings-backup
+12-23 16:44:43.502 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:44:44.844 I/FlockEyes( 3779): [field] Count started (8); learning on, herd 0, same cow at 0.55 and 0.12 clear of the next
+12-23 16:44:46.850 I/FlockEyes( 3779): [field] Count stopped (8): 0
+12-23 16:44:46.856 I/FlockEyes( 3779): [field] Count started (9); learning on, herd 0, same cow at 0.55 and 0.12 clear of the next
+12-23 16:44:46.882 I/FlockEyes( 3779): [place] Place found for count 9, within about 8 m
+12-23 16:44:47.387 I/FlockEyes( 3779): [field] Count stopped (9): 0
+12-23 16:44:47.389 I/FlockEyesTest( 3779): place: 53.52640° N, 7.33910° W, within about 8 m
+12-23 16:44:48.941 I/FlockEyesTest( 3779): screenshot 40-place-setting
+12-23 16:44:50.595 I/FlockEyesTest( 3779): screenshot 41-place
+12-23 16:44:51.476 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:44:57.927 I/FlockEyesTest( 3779): screenshot 01-field
+12-23 16:44:58.183 I/FlockEyes( 3779): [camera] Camera set up for gate, asking for 1280x720
+12-23 16:45:03.295 I/FlockEyesTest( 3779): screenshot 02-gate
+12-23 16:45:05.185 I/FlockEyesTest( 3779): screenshot 03-gate-setup
+12-23 16:45:07.274 I/FlockEyesTest( 3779): screenshot 04-herd-empty
+12-23 16:45:09.014 I/FlockEyesTest( 3779): screenshot 05-counts-empty
+12-23 16:45:10.896 I/FlockEyesTest( 3779): screenshot 06-settings
+12-23 16:45:11.364 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:45:11.533 I/FlockEyes( 3779): [camera] Camera set up for field, asking for 1920x1080
+12-23 16:45:15.186 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:45:15.543 I/FlockEyes( 3779): [gate] Count started (10); learning on, herd 0, same cow at 0.55 and 0.12 clear of the next
+12-23 16:45:15.557 I/FlockEyes( 3779): [gate] Count stopped (10): 0
+12-23 16:45:18.511 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:45:22.840 I/FlockEyesTest( 3779): screenshot 20-debug-field
+12-23 16:45:23.140 I/FlockEyes( 3779): [camera] Camera set up for gate, asking for 1280x720
+12-23 16:45:26.265 I/FlockEyesTest( 3779): screenshot 21-debug-gate
+12-23 16:45:28.247 I/FlockEyesTest( 3779): screenshot 22-debug-settings
+12-23 16:45:30.048 I/FlockEyesTest( 3779): screenshot 23-debug-log
+12-23 16:45:30.741 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:45:30.889 I/FlockEyes( 3779): [camera] Camera set up for field, asking for 1920x1080
+12-23 16:45:36.607 I/FlockEyesTest( 3779): screenshot 50-settings
+12-23 16:45:36.948 I/FlockEyes( 3779): [field] Count started (11); learning on, herd 0, same cow at 0.55 and 0.12 clear of the next
+12-23 16:45:37.920 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 12
+12-23 16:45:38.184 I/FlockEyes( 3779): [herd] Learnt a new cow: Cow 13
+12-23 16:45:45.824 I/FlockEyesTest( 3779): screenshot 51-field-counting
+12-23 16:45:45.916 I/FlockEyesTest( 3779): the camera's picture shows: 51-field-counting, 1.00
+12-23 16:45:49.094 I/FlockEyesTest( 3779): screenshot 52-field-side
+12-23 16:45:49.164 I/FlockEyesTest( 3779): the camera's picture shows: 52-field-side, 0.86
+12-23 16:45:51.259 I/FlockEyesTest( 3779): the camera's picture shows: field, upright again, 1.00
+12-23 16:45:51.502 I/FlockEyes( 3779): [field] Count stopped (11): 3
+12-23 16:45:51.704 I/FlockEyes( 3779): [gate] Count started (12); learning on, herd 2, same cow at 0.55 and 0.12 clear of the next
+12-23 16:46:03.933 I/FlockEyes( 3779): [camera] Camera set up for gate, asking for 1280x720
+12-23 16:46:06.740 I/FlockEyesTest( 3779): screenshot 53-gate-counting
+12-23 16:46:06.863 I/FlockEyesTest( 3779): the camera's picture shows: 53-gate-counting, 1.00
+12-23 16:46:10.044 I/FlockEyesTest( 3779): screenshot 54-gate-side
+12-23 16:46:10.126 I/FlockEyesTest( 3779): the camera's picture shows: 54-gate-side, 0.86
+12-23 16:46:22.251 I/FlockEyesTest( 3779): the camera's picture shows: gate, turned to and fro, 0.86
+12-23 16:46:24.420 I/FlockEyes( 3779): [gate] Count stopped (12): 1
+12-23 16:46:27.594 I/FlockEyesTest( 3779): screenshot 56-herd
+12-23 16:46:29.405 I/FlockEyesTest( 3779): screenshot 57-counts
+12-23 16:46:31.496 I/FlockEyesTest( 3779): ordinary phone: 58 s
+12-23 16:46:32.025 I/FlockEyes( 3779): [herd] Herd loaded: 0 cows, 0 looks
+12-23 16:46:32.179 I/FlockEyes( 3779): [camera] Camera set up for field, asking for 1920x1080
+12-23 16:46:34.243 I/FlockEyesTest( 3779): screenshot 25-speed-offer
+12-23 16:46:34.991 I/AndroidRuntime( 3727): VM exiting with result code 0.

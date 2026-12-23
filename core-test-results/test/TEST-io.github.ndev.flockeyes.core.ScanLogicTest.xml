@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.ndev.flockeyes.core.ScanLogicTest" tests="44" skipped="0" failures="0" errors="0" timestamp="2026-12-22T14:44:20.136Z" hostname="runnervmee2he" time="1.988">
+  <properties/>
+  <testcase name="zoomingDoesNotMoveTheCows" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.004"/>
+  <testcase name="aCowFollowedWithoutABreakKeepsItsNameAndIsLearntFromItsOtherSide" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.08"/>
+  <testcase name="aBoxThatFlickersInForAMomentIsNotACow" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.037"/>
+  <testcase name="mergingTwoEntriesOfOneCow" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.003"/>
+  <testcase name="whenThePictureGivesNothingToGoByTheCowsThemselvesDo" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.008"/>
+  <testcase name="aCowCountsOnceHoweverOftenItComesBack" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.044"/>
+  <testcase name="aNamedBoxThatSlidesOntoTheNextCowDoesNotHideIt" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.066"/>
+  <testcase name="aTrackThatSlipsOntoAnotherCowIsRenamed" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.053"/>
+  <testcase name="nothingIsLearntOrCountedUntilACountStarts" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.018"/>
+  <testcase name="oneCowCannotBeInTwoPlaces" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.036"/>
+  <testcase name="mergingCowsThatStandSideBySideDoesNotAddToTheCount" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.03"/>
+  <testcase name="inARealPlaceCowsAreToldApartThroughATuning" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.533"/>
+  <testcase name="swungRoundTooFastToFollowWhatWasCountedStaysCounted" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.002"/>
+  <testcase name="aCowPassingBeyondTheEndOfTheLineIsNotCounted" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.001"/>
+  <testcase name="aCowLearntTwiceIsStillNamed" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.029"/>
+  <testcase name="gateWithLearningOffCountsStrangersAsUnrecognised" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.001"/>
+  <testcase name="aCowFoundAStepFromWhereItStoodTakesItsOldPlace" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.045"/>
+  <testcase name="cowsLearntTwiceAreFound" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.001"/>
+  <testcase name="withLearningOffStrangersAreCountedButNotLearnt" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.016"/>
+  <testcase name="aCowWhoseBoxIsLostAndFoundIsCountedOnce" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.194"/>
+  <testcase name="learnsCowsAndKnowsThemAgain" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.031"/>
+  <testcase name="gateGeometry" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.001"/>
+  <testcase name="cowsTooSmallToTellApartStillCountByHowManyAreInView" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.01"/>
+  <testcase name="stoppingAGateCountSavesCowsStillInView" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.001"/>
+  <testcase name="aKnownCowThatHasMovedIsNotCountedAsAnotherWhileItIsBeingLookedAt" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.081"/>
+  <testcase name="aCowHalfWayToTheLineWhenTheCountBeginsIsCounted" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.0"/>
+  <testcase name="cowsInAHeapAreCountedByHowManyBoxesThereWereAtOnce" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.175"/>
+  <testcase name="aResetWhileNotCountingSavesNothing" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.0"/>
+  <testcase name="aCowThatLooksLikeTwoKnownCowsIsLearntAsNewNotGuessedAt" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.054"/>
+  <testcase name="gateDoesNotLearnCowsThatOnlyStandNearby" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.0"/>
+  <testcase name="aLookAlikeTakenForACowElsewhereStillCountsOnceBothAreSeen" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.17"/>
+  <testcase name="aFullSetOfLooksDropsTheOneThatAddsLeast" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.001"/>
+  <testcase name="gateCountsEachWayAndKnowsWhoWentThrough" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.002"/>
+  <testcase name="aNewCowMergedIntoOneTheHerdKnewIsNotNew" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.032"/>
+  <testcase name="aResetDuringAGateCountKeepsTheCowsThatCrossed" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.001"/>
+  <testcase name="cowsMergedDuringACountAreOneCowInIt" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.051"/>
+  <testcase name="aNamedCowThatHasMovedIsStillOneCow" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.002"/>
+  <testcase name="cowsStandingTooCloseToTellApartAreCountedByWhereTheyStandAsThePhonePans" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.003"/>
+  <testcase name="theAreaRoundAnUprightLineIsSquareSoCowsLookBig" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.0"/>
+  <testcase name="strangersThatLeaveThePictureAndComeBackAreCountedOnce" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.101"/>
+  <testcase name="aCowStandingOnTheLineIsNotCountedBackAndForth" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.001"/>
+  <testcase name="cowsAlreadyNamedWaitForTheOthersToBeLookedAt" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.036"/>
+  <testcase name="aCowThatWentThroughBeforeTheCountBeganIsNotCounted" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.001"/>
+  <testcase name="cowsOverlappingEachOtherAreNotLookedAt" classname="io.github.ndev.flockeyes.core.ScanLogicTest" time="0.026"/>
+  <system-out><![CDATA[  through the tuning: 20 of 20 named right the second time, 0 learnt again, herd 20
+  plain: 4 of 20 named right the second time, 11 learnt again, herd 31
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
