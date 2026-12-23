@@ -479,7 +479,14 @@ class ScreensTest {
                 app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 waitForText("Stop and save")
             }
-            settle()
+            // Nobody has touched it for longer than 3 s, so it has dimmed. The first tap only wakes it: a count
+            // isn't stopped by a tap in the dark. The next one stops it.
+            waitForText("tap to wake", timeoutMs = 15_000, substring = true)
+            compose.onNodeWithText("tap to wake", substring = true).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("tap to wake", substring = true).fetchSemanticsNodes().isEmpty() }
+            assertTrue("the tap that woke it didn't stop the count", app.gate.ui.value.running)
+            p.dimAfter = 60
+            settle(500)
             compose.onNodeWithText("Stop and save").performClick()
             waitForText("See it")
             compose.waitUntil(10_000) { !BackgroundService.running.value }
