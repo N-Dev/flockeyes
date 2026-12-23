@@ -10,18 +10,10 @@ import android.location.Criteria
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.platform.WindowRecomposerFactory
 import androidx.compose.ui.platform.WindowRecomposerPolicy
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -77,6 +69,7 @@ private class OnItsOwnClock : TestRule {
 @RunWith(AndroidJUnit4::class)
 class ScreensTest {
     private val compose = AndroidComposeTestRule(OnItsOwnClock()) { it.activity }
+    private val screen = Screen(compose)
 
     /** Before the app opens: no speed test offer or update check in the way, debug mode off, nothing left over from another test. */
     private val quiet = object : ExternalResource() {
@@ -120,7 +113,7 @@ class ScreensTest {
     }
 
     private fun waitForText(text: String, timeoutMs: Long = 60_000, substring: Boolean = false) {
-        compose.waitUntil(timeoutMs) { compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(timeoutMs) { screen.text(text, substring = substring).shows() }
     }
 
     private fun settle(ms: Long = 1500) {
@@ -151,25 +144,25 @@ class ScreensTest {
         waitForText("Start counting")
         settle(6000)
         Shots.take("01-field")
-        compose.onNodeWithTag("tab-gate").performClick()
+        screen.tag("tab-gate").tap()
         waitForText("Set up")
         settle(5000)
         Shots.take("02-gate")
-        compose.onNodeWithText("Set up").performClick()
+        screen.text("Set up").tap()
         waitForText("Set up the counting line")
         settle()
         Shots.take("03-gate-setup")
-        compose.onNodeWithText("Done").performClick()
+        screen.text("Done").tap()
         waitForText("Start counting")
-        compose.onNodeWithTag("tab-herd").performClick()
+        screen.tag("tab-herd").tap()
         waitForText("No cows learnt yet")
         settle()
         Shots.take("04-herd-empty")
-        compose.onNodeWithTag("tab-history").performClick()
+        screen.tag("tab-history").tap()
         waitForText("Nothing counted yet")
         settle()
         Shots.take("05-counts-empty")
-        compose.onNodeWithTag("tab-settings").performClick()
+        screen.tag("tab-settings").tap()
         waitForText("RECOGNISING COWS")
         settle()
         Shots.take("06-settings")
@@ -183,7 +176,7 @@ class ScreensTest {
     @Test
     fun fieldCountLearnsCowsAndKnowsThemAgain() {
         // The camera mustn't feed the counter too: watch from another tab.
-        compose.onNodeWithTag("tab-settings").performClick()
+        screen.tag("tab-settings").tap()
         waitForText("RECOGNISING COWS")
         settle(2000)
         val clip = Shots.clip("heap")
@@ -222,26 +215,26 @@ class ScreensTest {
         assertTrue("each was seen in two counts", synchronized(app.herd) { app.herd.cows.all { it.seen == 2 && it.views.isNotEmpty() } })
 
         // The herd, a cow's page, and the count.
-        compose.onNodeWithTag("tab-herd").performClick()
+        screen.tag("tab-herd").tap()
         waitForText("2 cows known")
         settle(2500)
         Shots.take("10-herd")
         val firstCow = synchronized(app.herd) { app.herd.cows.first() }
-        compose.onNodeWithTag("cow-${firstCow.id}").performClick()
+        screen.tag("cow-${firstCow.id}").tap()
         waitForText("LOOKS KEPT", substring = true)
         settle(2500)
         Shots.take("11-cow")
-        compose.onNodeWithContentDescription("Back").performClick()
+        screen.described("Back").tap()
         waitForText("2 cows known")
-        compose.onNodeWithTag("tab-history").performClick()
+        screen.tag("tab-history").tap()
         waitForText("2 saved")
         settle()
         Shots.take("12-counts")
-        compose.onNodeWithTag("count-$id2").performClick()
+        screen.tag("count-$id2").tap()
         waitForText("cows counted")
         settle(2000)
         Shots.take("13-count")
-        compose.onNodeWithContentDescription("Back").performClick()
+        screen.described("Back").tap()
         waitForText("2 saved")
     }
 
@@ -261,17 +254,17 @@ class ScreensTest {
             Shots.take("30-video")
             // Debug mode shows what the AI sees as it goes: each cow's box and scores, and the places counted.
             app.prefs.debug = true
-            compose.onNodeWithText("Count the cows").performClick()
+            screen.text("Count the cows").tap()
             // Part-way through: cows have been found and counted.
             compose.waitUntil(120_000) {
-                listOf("2 cows so far", "3 cows so far", "4 cows so far").any { compose.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().isNotEmpty() }
+                listOf("2 cows so far", "3 cows so far", "4 cows so far").any { screen.text(it, substring = true).shows() }
             }
             // The screen is a frame behind what the test can read.
             Thread.sleep(400)
             Shots.take("31-video-counting")
             // And as it is without.
             app.prefs.debug = false
-            compose.waitUntil(300_000) { compose.onAllNodesWithText("(2 new)", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(300_000) { screen.text("(2 new)", substring = true).shows() }
             Thread.sleep(400)
             Shots.take("34-video-plain")
             waitForText("Done:", substring = true, timeoutMs = 600_000)
@@ -285,11 +278,11 @@ class ScreensTest {
             assertTrue("counted with the ones behind (${c.count})", c.count in 3..4)
             assertEquals("the two cows standing clear are learnt", 2, app.herd.size)
             assertEquals(2, app.db.sightings(c.id).size)
-            compose.onNodeWithText("See it").performClick()
+            screen.text("See it").tap()
             waitForText("counted from a video", substring = true)
             settle(2000)
             Shots.take("33-video-count")
-            compose.onNodeWithContentDescription("Back").performClick()
+            screen.described("Back").tap()
         } finally {
             app.prefs.debug = false
             app.openVideo.value = null
@@ -304,7 +297,7 @@ class ScreensTest {
      */
     @Test
     fun gateCountsEachWayAndNamesTheCows() {
-        compose.onNodeWithTag("tab-settings").performClick()
+        screen.tag("tab-settings").tap()
         waitForText("RECOGNISING COWS")
         settle(2000)
         val p = app.prefs
@@ -348,7 +341,7 @@ class ScreensTest {
         waitForText("WENT THROUGH")
         settle(2000)
         Shots.take("14-gate-count")
-        compose.onNodeWithContentDescription("Back").performClick()
+        screen.described("Back").tap()
     }
 
     private fun shell(cmd: String) {
@@ -361,7 +354,7 @@ class ScreensTest {
     @Suppress("DEPRECATION")
     @Test
     fun whereACountWasMadeIsKeptOnlyIfAsked() {
-        compose.onNodeWithTag("tab-settings").performClick()
+        screen.tag("tab-settings").tap()
         waitForText("RECOGNISING COWS")
         val lm = app.getSystemService(LocationManager::class.java)
         shell("cmd location set-location-enabled true")
@@ -411,22 +404,22 @@ class ScreensTest {
             assertEquals(53.52640, s.lat, 1e-6)
             assertEquals(-7.33910, s.lon, 1e-6)
             waitForText("Forget where counts were made")
-            compose.onNodeWithText("Save where each count was made").performScrollTo()
+            screen.text("Save where each count was made").scrollTo()
             settle()
             Shots.take("40-place-setting")
 
             app.openCount.value = id
             waitForText("WHERE")
-            compose.onNodeWithText("53.52640° N, 7.33910° W").assertExists()
+            assertTrue(screen.text("53.52640° N, 7.33910° W").shows())
             settle()
             Shots.take("41-place")
-            compose.onNodeWithText("Forget where").performClick()
+            screen.text("Forget where").tap()
             compose.waitUntil(10_000) { app.db.count(id)!!.spot == null }
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("WHERE").fetchSemanticsNodes().isEmpty() }
+            compose.waitUntil(10_000) { !screen.text("WHERE").shows() }
             // A place that turns up for a count that has since been replaced by another isn't given to that one.
             app.db.setSpot(id, 12345L, Spot(1.0, 2.0, 3.0))
             assertNull(app.db.count(id)!!.spot)
-            compose.onNodeWithContentDescription("Back").performClick()
+            screen.described("Back").tap()
         } finally {
             app.prefs.savePlace = false
             for (p in providers) runCatching { lm.removeTestProvider(p) }
@@ -441,22 +434,22 @@ class ScreensTest {
         p.backgroundCounting = true
         p.dimAfter = 3
         try {
-            compose.onNodeWithTag("tab-gate").performClick()
+            screen.tag("tab-gate").tap()
             waitForText("Start counting")
             compose.waitUntil(90_000) { app.gate.ui.value.ready }
-            compose.onNodeWithText("Start counting").performClick()
+            screen.text("Start counting").tap()
             waitForText("Stop")
             compose.waitUntil(10_000) { BackgroundService.running.value }
             val nm = app.getSystemService(NotificationManager::class.java)
             compose.waitUntil(10_000) { nm.activeNotifications.any { it.id == BackgroundService.NOTE_ID } }
             settle(1000)
             Shots.take("15-gate-counting")
-            assertTrue("the tabs are hidden while counting", compose.onAllNodesWithTag("tab-field").fetchSemanticsNodes().isEmpty())
+            assertTrue("the tabs are hidden while counting", !screen.tag("tab-field").shows())
             // Dims after 3 s without a touch (1 min normally); a tap wakes it.
             waitForText("tap to wake", timeoutMs = 15_000, substring = true)
             Shots.take("16-gate-dimmed")
-            compose.onNodeWithText("tap to wake", substring = true).performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("tap to wake", substring = true).fetchSemanticsNodes().isEmpty() }
+            screen.text("tap to wake", substring = true).tap()
+            compose.waitUntil(10_000) { !screen.text("tap to wake", substring = true).shows() }
             // Leave the app: the camera and the counting go on.
             InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             Thread.sleep(3000)
@@ -477,12 +470,12 @@ class ScreensTest {
             // Nobody has touched it for longer than 3 s, so it has dimmed. The first tap only wakes it: a count
             // isn't stopped by a tap in the dark. The next one stops it.
             waitForText("tap to wake", timeoutMs = 15_000, substring = true)
-            compose.onNodeWithText("tap to wake", substring = true).performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("tap to wake", substring = true).fetchSemanticsNodes().isEmpty() }
+            screen.text("tap to wake", substring = true).tap()
+            compose.waitUntil(10_000) { !screen.text("tap to wake", substring = true).shows() }
             assertTrue("the tap that woke it didn't stop the count", app.gate.ui.value.running)
             p.dimAfter = 60
             settle(500)
-            compose.onNodeWithText("Stop").performClick()
+            screen.text("Stop").tap()
             waitForText("See it")
             compose.waitUntil(10_000) { !BackgroundService.running.value }
             Shots.take("17-gate-stopped")
@@ -497,7 +490,7 @@ class ScreensTest {
     @Test
     fun screensOfAnOrdinaryPhone() {
         fun go(tab: String, text: String) {
-            compose.onNodeWithTag("tab-$tab").performClick()
+            screen.tag("tab-$tab").tap()
             waitForText(text)
         }
         /** The camera's picture (the emulator's is brightly coloured) is on the screen, not just black. */
@@ -548,7 +541,7 @@ class ScreensTest {
             settle(3000)
             Shots.take("52-field-side")
             pictureShows("52-field-side")
-            compose.onNodeWithText("Finish and save").assertExists()
+            assertTrue(screen.text("Finish and save").shows())
             turn(UiAutomation.ROTATION_FREEZE_0)
             settle(2000)
             pictureShows("field, upright again")
@@ -579,7 +572,8 @@ class ScreensTest {
             turn(UiAutomation.ROTATION_FREEZE_0)
             settle(2000)
             app.gate.stop()
-            waitForText("Set up")
+            // The tabs are back once it has stopped ("Set up" is there all along).
+            waitForText("Start counting")
             go("herd", "${app.herd.size} cows known")
             waitForText("Bluebell")
             settle(2500)
@@ -606,24 +600,24 @@ class ScreensTest {
             waitForText("analysed", substring = true)
             settle(3000)
             Shots.take("20-debug-field")
-            compose.onNodeWithTag("tab-gate").performClick()
+            screen.tag("tab-gate").tap()
             waitForText("Set up")
             compose.waitUntil(90_000) { app.gate.ui.value.ready }
             waitForText("same cow ≥", substring = true)
             settle(3000)
             Shots.take("21-debug-gate")
-            compose.onNodeWithTag("tab-settings").performClick()
+            screen.tag("tab-settings").tap()
             waitForText("DEVELOPER")
-            compose.onNodeWithText("Debug log").performScrollTo()
+            screen.text("Debug log").scrollTo()
             settle()
             Shots.take("22-debug-settings")
-            compose.onNodeWithText("Debug log").performClick()
+            screen.text("Debug log").tap()
             waitForText("Problems")
             settle()
             Shots.take("23-debug-log")
             assertTrue("models loaded are logged", DebugLog.entries().any { it.cat == "engine" && it.msg.startsWith("Loaded") })
             assertTrue("the herd being read is logged", DebugLog.entries().any { it.cat == "herd" })
-            compose.onNodeWithContentDescription("Back").performClick()
+            screen.described("Back").tap()
             waitForText("DEVELOPER")
         } finally {
             p.debug = false
@@ -633,7 +627,7 @@ class ScreensTest {
     /** A backup holds the herd, counts and settings, and restoring it puts them back. */
     @Test
     fun backupAndRestore() {
-        compose.onNodeWithTag("tab-settings").performClick()
+        screen.tag("tab-settings").tap()
         waitForText("RECOGNISING COWS")
         val p = app.prefs
         val herd = app.herd
@@ -677,7 +671,7 @@ class ScreensTest {
         assertEquals("Before the backup", p.gateName)
         // Anything else is refused.
         assertTrue(runCatching { Backup.check(app, java.io.ByteArrayInputStream("not a backup".toByteArray())) }.isFailure)
-        compose.onNodeWithText("Back up").performScrollTo()
+        screen.text("Back up").scrollTo()
         settle()
         Shots.take("24-settings-backup")
     }
@@ -696,16 +690,16 @@ class ScreensTest {
             herd.rename(b, "Daisy", "", "Kicks")
             a to b
         }
-        compose.onNodeWithTag("tab-herd").performClick()
+        screen.tag("tab-herd").tap()
         waitForText("2 cows known")
-        compose.onNodeWithTag("cow-${plain.id}").performClick()
+        screen.tag("cow-${plain.id}").tap()
         waitForText("LOOKS KEPT", substring = true)
         settle()
         synchronized(herd) { herd.merge(herd[plain.id]!!, herd[daisy.id]!!) }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Kicks").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { screen.text("Kicks").shows() }
         settle()
-        compose.onNodeWithTag("cow-name").assertTextContains("Daisy")
-        assertTrue("nothing is waiting to be saved over it", compose.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty())
+        assertTrue(screen.tag("cow-name").says("Daisy"))
+        assertTrue("nothing is waiting to be saved over it", !screen.text("Save").shows())
         Shots.take("26-merged")
         assertEquals("Daisy", herd[plain.id]!!.name)
     }
@@ -713,7 +707,7 @@ class ScreensTest {
     /** When the AI can't run, the screen says so, and stops saying so once it can. */
     @Test
     fun theScreenSaysWhenNothingCanBeFound() {
-        compose.onNodeWithTag("tab-settings").performClick()
+        screen.tag("tab-settings").tap()
         waitForText("RECOGNISING COWS")
         settle(2000)
         val sc = app.field
@@ -777,9 +771,9 @@ class ScreensTest {
             waitForText("Make Flock Eyes as quick as it can be?", timeoutMs = 10_000)
             settle()
             Shots.take("25-speed-offer")
-            compose.onNodeWithText("Not now").performClick()
+            screen.text("Not now").tap()
             compose.waitUntil(5_000) { p.speedTestOffered }
-            compose.waitUntil(5_000) { compose.onAllNodesWithText("Make Flock Eyes as quick as it can be?").fetchSemanticsNodes().isEmpty() }
+            compose.waitUntil(5_000) { !screen.text("Make Flock Eyes as quick as it can be?").shows() }
         } finally {
             p.speedTestOffered = true
         }
