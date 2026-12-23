@@ -11,8 +11,10 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.WindowRecomposerFactory
+import androidx.compose.ui.platform.WindowRecomposerPolicy
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -41,18 +43,40 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import java.util.concurrent.Callable
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
+
+/**
+ * Opens the app with its screens drawn as on anyone's phone: in real time, on the main thread. Compose's
+ * tests otherwise put in a clock of their own, which has whichever thread changed something (here the
+ * camera's) lay out the screen there and then; now and then the main thread was doing so too, and the test
+ * failed ("performMeasureAndLayout called during measure layout"). The app itself never does that.
+ */
+private class OnItsOwnClock : TestRule {
+    private val opened = ActivityScenarioRule(MainActivity::class.java)
+    val scenario: ActivityScenario<MainActivity> get() = opened.scenario
+    val activity: MainActivity
+        get() {
+            var a: MainActivity? = null
+            scenario.onActivity { a = it }
+            return a!!
+        }
+
+    @OptIn(InternalComposeUiApi::class)
+    override fun apply(base: Statement, description: Description): Statement {
+        val inside = opened.apply(base, description)
+        return object : Statement() {
+            override fun evaluate() = WindowRecomposerPolicy.withFactory(WindowRecomposerFactory.LifecycleAware) { inside.evaluate() }
+        }
+    }
+}
 
 /** The app's screens on a device: each tab, a field count and a gate count through to the herd and the saved counts. */
 @RunWith(AndroidJUnit4::class)
 class ScreensTest {
-    // Compose's work waits for the test's clock, which goes round on the main thread. By default it's done at
-    // once by whichever thread changed something, here the camera's: it then laid out the screen while the
-    // main thread was doing so too, and now and then a test failed ("called during measure layout"). In the
-    // app itself all of it is on the main thread.
-    @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
-    private val compose = createAndroidComposeRule<MainActivity>(StandardTestDispatcher())
+    private val compose = AndroidComposeTestRule(OnItsOwnClock()) { it.activity }
 
     /** Before the app opens: no speed test offer or update check in the way, debug mode off, nothing left over from another test. */
     private val quiet = object : ExternalResource() {
@@ -99,17 +123,8 @@ class ScreensTest {
         compose.waitUntil(timeoutMs) { compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    /** Waits with the screen kept going. */
-    private fun pause(ms: Long) {
-        val until = System.currentTimeMillis() + ms
-        do {
-            compose.mainClock.advanceTimeByFrame()
-            Thread.sleep(16)
-        } while (System.currentTimeMillis() < until)
-    }
-
     private fun settle(ms: Long = 1500) {
-        pause(ms)
+        Thread.sleep(ms)
         compose.waitForIdle()
     }
 
@@ -252,12 +267,12 @@ class ScreensTest {
                 listOf("2 cows so far", "3 cows so far", "4 cows so far").any { compose.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().isNotEmpty() }
             }
             // The screen is a frame behind what the test can read.
-            pause(400)
+            Thread.sleep(400)
             Shots.take("31-video-counting")
             // And as it is without: the cows it can tell wear tags.
             app.prefs.debug = false
             compose.waitUntil(300_000) { compose.onAllNodesWithText("(2 new)", substring = true).fetchSemanticsNodes().isNotEmpty() }
-            pause(400)
+            Thread.sleep(400)
             Shots.take("34-video-tags")
             waitForText("Done:", substring = true, timeoutMs = 600_000)
             app.prefs.debug = false
