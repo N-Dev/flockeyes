@@ -111,6 +111,10 @@ class ScreensTest {
 
     @Test
     fun everyTab() {
+        // The app's icon, as this Android draws it.
+        val icon = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888)
+        app.packageManager.getApplicationIcon(app.packageName).apply { setBounds(0, 0, 432, 432) }.draw(android.graphics.Canvas(icon))
+        Shots.save("00-icon.png", Shots.png(icon))
         // Field: the live camera (the emulator's is a test pattern).
         waitForText("Start counting")
         settle(6000)
